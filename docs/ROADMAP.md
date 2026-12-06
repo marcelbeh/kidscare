@@ -42,6 +42,8 @@
 
 ## P7 — Security and release
 - [ ] Review RLS for every table and RPC
+- [ ] Define and implement at-rest protection for sensitive IndexedDB data, including key lifecycle
+- [ ] Test cross-account local cache isolation and offline access after membership revocation
 - [ ] Verify data export and account deletion
 - [ ] Ensure logs never contain health data
 - [ ] GDPR/security review and release checklist
