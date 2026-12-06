@@ -13,9 +13,7 @@ export type FamilySummary = Pick<
  */
 export async function createFamily(name: string): Promise<string> {
   const client = supabase;
-  if (!client) {
-    throw new Error("Supabase ist noch nicht konfiguriert.");
-  }
+  if (!client) throw new Error("Supabase ist noch nicht konfiguriert.");
 
   const normalizedName = name.trim();
   if (normalizedName.length < 1 || normalizedName.length > 120) {
@@ -26,24 +24,35 @@ export async function createFamily(name: string): Promise<string> {
     family_name: normalizedName,
   });
 
-  if (error) {
-    throw new Error("Die Familie konnte nicht angelegt werden.");
-  }
-
+  if (error) throw new Error("Die Familie konnte nicht angelegt werden.");
   return data;
 }
 
 export async function listMyFamilies(): Promise<FamilySummary[]> {
-  const localRows = await localDb.families.toArray();
-  if (!supabase || !navigator.onLine) return localRows;
+  if (!supabase) return [];
 
-  const { data, error } = await supabase
-    .from("families")
-    .select("id,name,created_by,created_at,updated_at")
-    .order("created_at", { ascending: true });
+  const { data: sessionData } = await supabase.auth.getSession();
+  const userId = sessionData.session?.user.id;
+  if (!userId) return [];
 
-  if (error || !data) return localRows;
+  if (!navigator.onLine) {
+    const memberships = await localDb.familyMembers.where("user_id").equals(userId).toArray();
+    const cachedFamilies = await localDb.families.bulkGet(memberships.map((member) => member.family_id));
+    return cachedFamilies.filter((family): family is FamilySummary => Boolean(family));
+  }
 
-  await localDb.families.bulkPut(data);
-  return data;
+  const [familyResult, memberResult] = await Promise.all([
+    supabase.from("families").select("id,name,created_by,created_at,updated_at").order("created_at", { ascending: true }),
+    supabase.from("family_members").select("*").eq("user_id", userId),
+  ]);
+
+  if (memberResult.data) await localDb.familyMembers.bulkPut(memberResult.data);
+  if (familyResult.error || !familyResult.data) {
+    const memberships = await localDb.familyMembers.where("user_id").equals(userId).toArray();
+    const cachedFamilies = await localDb.families.bulkGet(memberships.map((member) => member.family_id));
+    return cachedFamilies.filter((family): family is FamilySummary => Boolean(family));
+  }
+
+  await localDb.families.bulkPut(familyResult.data);
+  return familyResult.data;
 }
