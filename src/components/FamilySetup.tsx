@@ -1,20 +1,39 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { LogOut, Plus, Users } from "lucide-react";
+import { LogOut, Plus, Users, UserRound, RefreshCw } from "lucide-react";
+import type { Tables } from "../integrations/supabase/database.types";
 import { createFamily, listMyFamilies, type FamilySummary } from "../lib/family-repository";
+import { createChild, listChildren, syncPendingChildren } from "../lib/child-repository";
+import { localDb } from "../lib/local-db";
 import { supabase } from "../lib/supabase";
+
+type ChildRecord = Tables<"children">;
 
 export default function FamilySetup() {
   const [families, setFamilies] = useState<FamilySummary[]>([]);
+  const [selectedFamilyId, setSelectedFamilyId] = useState("");
+  const [children, setChildren] = useState<ChildRecord[]>([]);
   const [familyName, setFamilyName] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [dateOfBirth, setDateOfBirth] = useState("");
   const [loading, setLoading] = useState(true);
+  const [childrenLoading, setChildrenLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [pendingCount, setPendingCount] = useState(0);
 
   async function refreshFamilies() {
     setLoading(true);
     setError("");
     try {
-      setFamilies(await listMyFamilies());
+      const result = await listMyFamilies();
+      setFamilies(result);
+      setSelectedFamilyId((current) =>
+        current && result.some((family) => family.id === current)
+          ? current
+          : result[0]?.id ?? "",
+      );
     } catch {
       setError("Die Familienübersicht konnte nicht geladen werden.");
     } finally {
@@ -26,16 +45,78 @@ export default function FamilySetup() {
     void refreshFamilies();
   }, []);
 
-  async function handleCreate(event: FormEvent<HTMLFormElement>) {
+  useEffect(() => {
+    if (!selectedFamilyId) {
+      setChildren([]);
+      return;
+    }
+    let active = true;
+    setChildrenLoading(true);
+    void listChildren(selectedFamilyId)
+      .then((result) => {
+        if (active) setChildren(result);
+      })
+      .catch(() => {
+        if (active) setError("Kinderprofile konnten nicht geladen werden.");
+      })
+      .finally(() => {
+        if (active) setChildrenLoading(false);
+      });
+    return () => { active = false; };
+  }, [selectedFamilyId]);
+
+  useEffect(() => {
+    const refreshPending = async () => {
+      const count = await localDb.syncQueue.count();
+      setPendingCount(count);
+    };
+    const onOnline = () => {
+      void syncPendingChildren().then(refreshPending);
+    };
+    window.addEventListener("online", onOnline);
+    void refreshPending();
+    return () => window.removeEventListener("online", onOnline);
+  }, []);
+
+  async function handleCreateFamily(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
     setError("");
     try {
-      await createFamily(familyName);
+      const id = await createFamily(familyName);
       setFamilyName("");
       await refreshFamilies();
+      setSelectedFamilyId(id);
     } catch {
       setError("Die Familie konnte nicht angelegt werden. Bitte erneut versuchen.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleCreateChild(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedFamilyId) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const result = await createChild({
+        family_id: selectedFamilyId,
+        first_name: firstName,
+        last_name: lastName || null,
+        date_of_birth: dateOfBirth || null,
+      });
+      setFirstName("");
+      setLastName("");
+      setDateOfBirth("");
+      setChildren((current) => [...current, result.child].sort((a, b) => a.first_name.localeCompare(b.first_name)));
+      setNotice(result.synced
+        ? "Profil gespeichert."
+        : "Profil lokal gespeichert. Synchronisierung steht noch aus.");
+      setPendingCount(await localDb.syncQueue.count());
+    } catch {
+      setError("Das Kinderprofil konnte nicht gespeichert werden. Bitte Eingaben prüfen und erneut versuchen.");
     } finally {
       setBusy(false);
     }
@@ -59,51 +140,80 @@ export default function FamilySetup() {
 
       <section className="welcome">
         <p className="eyebrow">FAMILIENBEREICH</p>
-        <h1>Ein sicherer Ort für eure Gesundheitsdaten.</h1>
-        <p className="intro">Lege eine Familie an. Kinderprofile und Dokumentation folgen als nächste Schritte.</p>
+        <h1>Gesundheit im Blick.</h1>
+        <p className="intro">Lege eure Familienprofile an. Gesundheitsdokumentation folgt darauf.</p>
       </section>
 
       {loading ? (
         <section className="children-card"><p className="intro">Familien werden geladen …</p></section>
-      ) : families.length > 0 ? (
-        <section className="children-card">
-          <p className="eyebrow">DEINE FAMILIEN</p>
-          <h2>Familienübersicht</h2>
-          <div className="family-list">
-            {families.map((family) => (
-              <article className="family-row" key={family.id}>
-                <span className="action-icon"><Users size={19} /></span>
-                <span><strong>{family.name}</strong><small>Familienbereich angelegt</small></span>
-              </article>
-            ))}
-          </div>
-          <p className="coming-soon">Kinderprofile und Einladungen werden als Nächstes ergänzt.</p>
-        </section>
-      ) : (
+      ) : families.length === 0 ? (
         <section className="children-card">
           <div className="empty-state">
             <div className="empty-icon"><Users size={23} /></div>
             <strong>Noch kein Familienbereich</strong>
             <span>Erstelle einen Familienbereich, damit eure Einträge später sicher zusammengeführt werden können.</span>
           </div>
-          <form className="family-form" onSubmit={handleCreate}>
+          <form className="family-form" onSubmit={handleCreateFamily}>
             <label htmlFor="family-name">Name des Familienbereichs</label>
-            <input
-              id="family-name"
-              value={familyName}
-              onChange={(event) => setFamilyName(event.target.value)}
-              placeholder="z. B. Unsere Familie"
-              maxLength={120}
-              required
-            />
-            {error && <p className="auth-message" role="alert">{error}</p>}
+            <input id="family-name" value={familyName} onChange={(event) => setFamilyName(event.target.value)} placeholder="z. B. Unsere Familie" maxLength={120} required />
             <button className="primary-button" type="submit" disabled={busy}>
               <Plus size={17} /> {busy ? "Wird angelegt …" : "Familie anlegen"}
             </button>
           </form>
         </section>
+      ) : (
+        <section className="children-card">
+          <div className="section-heading">
+            <div><p className="eyebrow">DEINE FAMILIE</p><h2>Familienbereich</h2></div>
+            <span className="privacy-pill"><Users size={13} /> {families.length} {families.length === 1 ? "Familie" : "Familien"}</span>
+          </div>
+          {families.length > 1 && (
+            <div className="family-switcher">
+              {families.map((family) => (
+                <button key={family.id} className={family.id === selectedFamilyId ? "family-chip active" : "family-chip"} onClick={() => setSelectedFamilyId(family.id)} type="button">
+                  {family.name}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="section-heading child-heading">
+            <div><p className="eyebrow">KINDERPROFILE</p><h2>{children.length} {children.length === 1 ? "Profil" : "Profile"}</h2></div>
+            <span className="action-icon"><UserRound size={18} /></span>
+          </div>
+          {childrenLoading ? <p className="intro">Profile werden geladen …</p> : children.length === 0 ? (
+            <div className="empty-state compact-empty">
+              <div className="empty-icon"><UserRound size={22} /></div>
+              <strong>Noch keine Kinderprofile</strong>
+              <span>Lege das erste Profil an. Weitere Gesundheitsdaten kannst du später ergänzen.</span>
+            </div>
+          ) : (
+            <div className="family-list">
+              {children.map((child) => (
+                <article className="family-row" key={child.id}>
+                  <span className="action-icon"><UserRound size={19} /></span>
+                  <span><strong>{child.first_name} {child.last_name ?? ""}</strong><small>{child.date_of_birth ? new Date(child.date_of_birth + "T12:00:00").toLocaleDateString("de-DE") : "Geburtsdatum nicht hinterlegt"}</small></span>
+                </article>
+              ))}
+            </div>
+          )}
+          <form className="family-form child-form" onSubmit={handleCreateChild}>
+            <p className="eyebrow">KIND HINZUFÜGEN</p>
+            <label htmlFor="child-first-name">Vorname</label>
+            <input id="child-first-name" value={firstName} onChange={(event) => setFirstName(event.target.value)} maxLength={80} required />
+            <label htmlFor="child-last-name">Nachname (optional)</label>
+            <input id="child-last-name" value={lastName} onChange={(event) => setLastName(event.target.value)} maxLength={80} />
+            <label htmlFor="child-dob">Geburtsdatum (optional)</label>
+            <input id="child-dob" type="date" value={dateOfBirth} onChange={(event) => setDateOfBirth(event.target.value)} />
+            <button className="primary-button" type="submit" disabled={busy || !selectedFamilyId}>
+              <Plus size={17} /> {busy ? "Wird gespeichert …" : "Kinderprofil anlegen"}
+            </button>
+          </form>
+          {notice && <p className="success-message" role="status">{notice}</p>}
+          {pendingCount > 0 && <p className="sync-note"><RefreshCw size={13} /> {pendingCount} Eintrag wartet auf Synchronisierung.</p>}
+        </section>
       )}
-      {error && families.length > 0 && <p className="auth-message" role="alert">{error}</p>}
+      {error && <p className="auth-message" role="alert">{error}</p>}
+      <p className="bottom-note">Deine Einträge. Deine Familie. Deine Kontrolle.</p>
     </main>
   );
 }
