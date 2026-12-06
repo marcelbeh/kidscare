@@ -13,6 +13,7 @@ export type SyncTable =
 
 export interface SyncOperation {
   id: string;
+  userId: string;
   table: SyncTable;
   recordId: string;
   operation: "upsert" | "delete";
@@ -49,6 +50,9 @@ class KidsCareDatabase extends Dexie {
       medicationAdministrations: "id, family_id, child_id, administered_at, updated_at, deleted_at",
       careNotes: "id, family_id, child_id, recorded_at, updated_at, deleted_at",
       syncQueue: "id, table, recordId, status, queuedAt",
+    });
+    this.version(2).stores({
+      syncQueue: "id, table, recordId, status, queuedAt, userId",
     });
   }
 }
