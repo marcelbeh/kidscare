@@ -19,3 +19,9 @@ TypeScript project build (`tsc -b`) completed. Vite bundling could not run becau
 
 - Replaced the previous icon with a scalable SVG based on the provided FEVERLY reference: rounded navy-to-blue gradient, coral heart outline, and a dynamic ECG line. No thermometer or wordmark appears in the app icon.
 - Reused the SVG for the browser favicon, iOS home screen icon, and maskable PWA manifest icon. Updated browser and PWA chrome to the app's navy background.
+
+## Dashboard medication timers
+
+- Added separate Paracetamol and Ibuprofen countdown cards for every child, with the last saved intake, the child's configured minimum interval, and its earliest timestamp. No interval is prefilled; a timer remains unset until the family configures it.
+- Countdown and elapsed progress recalculate every second from persisted administration timestamps and refresh on foreground return. An elapsed interval is labeled “Mindestabstand erreicht”; no dose or intake is recommended.
+- Added unit coverage for remaining-time calculations, elapsed status, missing data, and the hours:minutes:seconds display.

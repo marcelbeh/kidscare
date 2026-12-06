@@ -5,16 +5,18 @@ import { createFamily, listMyFamilies, type FamilySummary } from "../lib/family-
 import { createChild, getSyncStatusForCurrentUser, listChildren, syncPendingChildren } from "../lib/child-repository";
 import type { SyncStatusSummary } from "../domain/sync-status";
 import { supabase } from "../lib/supabase";
+import { formatTimerCountdown, getMedicationTimer } from "../domain/medication-timer";
 import HealthView from "./HealthView";
 
 type ChildRecord = Tables<"children">;
 type Destination = "home" | "children" | "fever" | "medications" | "reports" | "symptoms";
 type DashboardReading = { value_celsius: number; measured_at: string };
 type DashboardAdministration = { medication_id: string; administered_at: string; recorded_amount: number | null; amount_unit: string | null };
+type DashboardMedication = { id: string; name: string; active_ingredient: string | null };
 type DashboardIllness = { title: string; started_at: string };
-type ChildSnapshot = { reading: DashboardReading | null; administrations: DashboardAdministration[]; medicationNames: Record<string, string>; illness: DashboardIllness | null };
+type ChildSnapshot = { reading: DashboardReading | null; administrations: DashboardAdministration[]; medications: DashboardMedication[]; medicationNames: Record<string, string>; illness: DashboardIllness | null };
 const dashboardDate = (value: string) => new Date(value).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" });
-const remainingLabel = (remaining: number) => remaining <= 0 ? "Abstand erreicht" : `${Math.floor(remaining / 3_600_000)} Std. ${Math.floor((remaining % 3_600_000) / 60_000)} Min. verbleibend`;
+const dashboardMedications = ["Paracetamol", "Ibuprofen"] as const;
 
 const navigation: { id: Destination; label: string; Icon: typeof House }[] = [
   { id: "home", label: "Zuhause", Icon: House },
@@ -110,8 +112,11 @@ export default function FamilySetup() {
   }, [selectedFamilyId]);
 
   useEffect(() => {
-    const timer = window.setInterval(() => setDashboardNow(Date.now()), 30_000);
-    return () => window.clearInterval(timer);
+    const timer = window.setInterval(() => setDashboardNow(Date.now()), 1_000);
+    const refresh = () => setDashboardNow(Date.now());
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => { window.clearInterval(timer); window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", refresh); };
   }, []);
 
   useEffect(() => {
@@ -121,7 +126,7 @@ export default function FamilySetup() {
     void Promise.all([
       supabase.from("temperature_entries").select("child_id,value_celsius,measured_at").eq("family_id", selectedFamilyId).in("child_id", ids).is("deleted_at", null).order("measured_at", { ascending: false }),
       supabase.from("medication_administrations").select("child_id,medication_id,administered_at,recorded_amount,amount_unit").eq("family_id", selectedFamilyId).in("child_id", ids).is("deleted_at", null).order("administered_at", { ascending: false }),
-      supabase.from("medications").select("id,name,child_id").eq("family_id", selectedFamilyId).in("child_id", ids).is("deleted_at", null),
+      supabase.from("medications").select("id,name,active_ingredient,child_id").eq("family_id", selectedFamilyId).in("child_id", ids).is("deleted_at", null),
       supabase.from("illness_episodes").select("child_id,title,started_at").eq("family_id", selectedFamilyId).in("child_id", ids).is("deleted_at", null).is("ended_at", null),
     ]).then(([readings, administrations, meds, illnesses]) => {
       if (!active) return;
@@ -129,10 +134,12 @@ export default function FamilySetup() {
       const byId: Record<string, ChildSnapshot> = {};
       children.forEach((child) => {
         const reading = readings.data?.find((row) => row.child_id === child.id);
-        const names = Object.fromEntries((meds.data?.filter((row) => row.child_id === child.id) ?? []).map((med) => [med.id, med.name]));
+        const childMedications = (meds.data?.filter((row) => row.child_id === child.id) ?? []).map(({ id, name, active_ingredient }) => ({ id, name, active_ingredient }));
+        const names = Object.fromEntries(childMedications.map((med) => [med.id, med.name]));
         byId[child.id] = {
           reading: reading ? { value_celsius: reading.value_celsius, measured_at: reading.measured_at } : null,
-          administrations: (administrations.data?.filter((row) => row.child_id === child.id) ?? []).slice(0, 3).map(({ medication_id, administered_at, recorded_amount, amount_unit }) => ({ medication_id, administered_at, recorded_amount, amount_unit })),
+          administrations: (administrations.data?.filter((row) => row.child_id === child.id) ?? []).map(({ medication_id, administered_at, recorded_amount, amount_unit }) => ({ medication_id, administered_at, recorded_amount, amount_unit })),
+          medications: childMedications,
           medicationNames: names,
           illness: (() => { const row = illnesses.data?.find((entry) => entry.child_id === child.id); return row ? { title: row.title, started_at: row.started_at } : null; })(),
         };
@@ -297,13 +304,47 @@ export default function FamilySetup() {
               {children.map((child) => (
                 <button className="family-row family-row-button" key={child.id} type="button" onClick={() => { setActiveDestination("children"); setSelectedChild(child); }} aria-label={`Gesundheitsansicht für ${child.first_name} öffnen`}>
                   <span className="action-icon"><UserRound size={19} /></span>
-                  <span className="dashboard-child-copy"><strong>{child.first_name} {child.last_name ?? ""}</strong><small>{child.date_of_birth ? new Date(child.date_of_birth + "T12:00:00").toLocaleDateString("de-DE") : "Geburtsdatum nicht hinterlegt"}</small><small>{healthByChild[child.id]?.illness ? `Aktuell: ${healthByChild[child.id].illness!.title}` : "Keine aktive Erkrankung"} · {healthByChild[child.id]?.reading ? `${Number(healthByChild[child.id]!.reading!.value_celsius).toFixed(1)} °C · ${dashboardDate(healthByChild[child.id]!.reading!.measured_at)}` : "Noch keine Temperaturmessung"}</small>{healthByChild[child.id]?.administrations.map((latest) => { const hours = Number(localStorage.getItem(`health-minimum-hours-${child.id}`)) || 6; const remaining = Math.max(0, new Date(latest.administered_at).getTime() + hours * 3_600_000 - dashboardNow); return <small key={`${latest.medication_id}-${latest.administered_at}`}>{healthByChild[child.id]!.medicationNames[latest.medication_id] ?? "Medikament"}: {dashboardDate(latest.administered_at)} · {remainingLabel(remaining)}</small>; })}</span>
+                  <span className="dashboard-child-copy"><strong>{child.first_name} {child.last_name ?? ""}</strong><small>{child.date_of_birth ? new Date(child.date_of_birth + "T12:00:00").toLocaleDateString("de-DE") : "Geburtsdatum nicht hinterlegt"}</small><small>{healthByChild[child.id]?.illness ? `Aktuell: ${healthByChild[child.id].illness!.title}` : "Keine aktive Erkrankung"} · {healthByChild[child.id]?.reading ? `${Number(healthByChild[child.id]!.reading!.value_celsius).toFixed(1)} °C · ${dashboardDate(healthByChild[child.id]!.reading!.measured_at)}` : "Noch keine Temperaturmessung"}</small></span>
                   <span className="action-arrow" aria-hidden="true">›</span>
                 </button>
               ))}
             </div>
           )}
-          {children.length > 0 && <div className="dashboard-overview"><div className="section-heading"><div><p className="eyebrow">HEUTE</p><h2>Gesundheit im Blick</h2></div><span className="status-dot" /></div><p className="dashboard-hint">Letzte Messwerte, aktive Erkrankungen, dokumentierte Gaben und laufende Timer pro Kind.</p><div className="dashboard-actions"><button type="button" onClick={() => navigate("fever")}><Thermometer size={17}/><span>Messen</span></button><button type="button" onClick={() => navigate("medications")}><Pill size={17}/><span>Medikamente</span></button><button type="button" onClick={() => navigate("symptoms")}><ClipboardList size={17}/><span>Symptome</span></button><button type="button" onClick={() => navigate("reports")}><FileText size={17}/><span>Berichte</span></button></div></div>}
+          {children.length > 0 && <div className="dashboard-overview">
+            <div className="section-heading"><div><p className="eyebrow">HEUTE</p><h2>Gesundheit im Blick</h2></div><span className="status-dot" /></div>
+            <p className="dashboard-hint">Letzte Messwerte, aktive Erkrankungen, dokumentierte Gaben und laufende Timer pro Kind.</p>
+            <div className="dashboard-actions"><button type="button" onClick={() => navigate("fever")}><Thermometer size={17}/><span>Messen</span></button><button type="button" onClick={() => navigate("medications")}><Pill size={17}/><span>Medikamente</span></button><button type="button" onClick={() => navigate("symptoms")}><ClipboardList size={17}/><span>Symptome</span></button><button type="button" onClick={() => navigate("reports")}><FileText size={17}/><span>Berichte</span></button></div>
+            <div className="dashboard-timers">
+              {children.map((child) => {
+                const snapshot = healthByChild[child.id];
+                return <section className="child-timer-group" key={child.id} aria-label={`Medikamenten-Timer für ${child.first_name}`}>
+                  <h3>{child.first_name} · Mindestabstand-Timer</h3>
+                  <div className="dashboard-timer-grid">
+                    {dashboardMedications.map((name) => {
+                      const medication = snapshot?.medications.find((item) => item.name.toLowerCase() === name.toLowerCase() || item.active_ingredient?.toLowerCase() === name.toLowerCase());
+                      const latest = medication ? snapshot?.administrations.find((entry) => entry.medication_id === medication.id) : undefined;
+                      const rawMinimum = medication ? Number(localStorage.getItem(`health-minimum-hours-${child.id}-${medication.id}`)) : Number.NaN;
+                      const minimumHours = Number.isFinite(rawMinimum) && rawMinimum >= 1 && rawMinimum <= 24 ? rawMinimum : null;
+                      const timer = getMedicationTimer(latest?.administered_at ?? null, minimumHours, dashboardNow);
+                      const statusLabel = timer.status === "waiting" ? "Läuft" : timer.status === "ready" ? "Mindestabstand erreicht" : timer.status === "not-configured" ? "Mindestabstand einstellen" : "Keine Gabe erfasst";
+                      return <article className={`dashboard-timer-card timer-${timer.status}`} key={`${child.id}-${name}`}>
+                        <div className="dashboard-timer-head"><h4>{name}</h4><span className="timer-status"><i aria-hidden="true" />{statusLabel}</span></div>
+                        <p className="timer-child-label">{child.first_name}</p>
+                        <strong className="timer-countdown" aria-label={timer.status === "not-configured" ? "Mindestabstand nicht eingestellt" : timer.status === "not-recorded" ? "Noch keine Einnahme dokumentiert" : `${formatTimerCountdown(timer.remainingMs)} verbleibend`}>{timer.status === "waiting" || timer.status === "ready" ? formatTimerCountdown(timer.remainingMs) : "—:—:—"}</strong>
+                        <div className="timer-progress" role="progressbar" aria-label={`Fortschritt Mindestabstand ${name} für ${child.first_name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(timer.progress * 100)}><span style={{ width: `${timer.progress * 100}%` }} /></div>
+                        <dl className="timer-details">
+                          <div><dt>Letzte Einnahme</dt><dd>{timer.lastTakenAt ? dashboardDate(timer.lastTakenAt) : "Noch nicht dokumentiert"}</dd></div>
+                          <div><dt>Eingestellter Mindestabstand</dt><dd>{minimumHours === null ? "Nicht eingestellt" : `${minimumHours} ${minimumHours === 1 ? "Stunde" : "Stunden"}`}</dd></div>
+                          <div><dt>Frühester Zeitpunkt</dt><dd>{timer.earliestAt !== null ? dashboardDate(new Date(timer.earliestAt).toISOString()) : "Nicht verfügbar"}</dd></div>
+                        </dl>
+                      </article>;
+                    })}
+                  </div>
+                </section>;
+              })}
+              <p className="dashboard-timer-note">Der Timer zeigt nur den eingestellten Mindestabstand. Er enthält keine Dosierungs- oder Einnahmeempfehlung.</p>
+            </div>
+          </div>}
           <form className="family-form child-form" onSubmit={handleCreateChild}>
             <p className="eyebrow">KIND HINZUFÜGEN</p>
             <label htmlFor="child-first-name">Vorname</label>

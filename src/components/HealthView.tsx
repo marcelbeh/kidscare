@@ -24,6 +24,12 @@ const localDateTime = () => {
 const formatDate = (value: string) => new Date(value).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" });
 const formatTime = (value: string) => new Date(value).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
 const medicationNames = ["Paracetamol", "Ibuprofen"] as const;
+const minimumIntervalKey = (childId: string, medicationId: string) => `health-minimum-hours-${childId}-${medicationId}`;
+const configuredMinimumHours = (childId: string, medicationId: string) => {
+  const raw = localStorage.getItem(minimumIntervalKey(childId, medicationId));
+  const hours = raw === null ? Number.NaN : Number(raw);
+  return Number.isFinite(hours) && hours >= 1 && hours <= 24 ? hours : null;
+};
 const symptomOptions = ["Fieber", "Husten", "Schnupfen", "Halsschmerzen", "Kopfschmerzen", "Bauchschmerzen", "Übelkeit", "Erbrechen", "Durchfall", "Ausschlag", "Schüttelfrost", "Müdigkeit", "Appetitlosigkeit", "Ohrenschmerzen"];
 
 function SymptomChooser({ selected, onChange }: { selected: string[]; onChange: (items: string[]) => void }) {
@@ -55,10 +61,7 @@ export default function HealthView({ child, onBack, destination }: { child: Chil
   const [amount, setAmount] = useState("");
   const [amountUnit, setAmountUnit] = useState("ml");
   const [administeredAt, setAdministeredAt] = useState(localDateTime);
-  const [minimumHours, setMinimumHours] = useState(() => {
-    const stored = Number(localStorage.getItem(`health-minimum-hours-${child.id}`));
-    return Number.isFinite(stored) && stored >= 1 && stored <= 24 ? stored : 6;
-  });
+  const [, refreshIntervals] = useState(0);
   const [now, setNow] = useState(Date.now());
 
   useEffect(() => {
@@ -87,8 +90,6 @@ export default function HealthView({ child, onBack, destination }: { child: Chil
   }, [child.id, child.family_id]);
 
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 30_000); return () => window.clearInterval(timer); }, []);
-  useEffect(() => { localStorage.setItem(`health-minimum-hours-${child.id}`, String(minimumHours)); }, [child.id, minimumHours]);
-
   useEffect(() => {
     let active = true;
     setLoading(true);
@@ -116,10 +117,11 @@ export default function HealthView({ child, onBack, destination }: { child: Chil
   const latestByMedication = medicationNames.map((name) => {
     const med = medications.find((item) => item.name.toLowerCase() === name.toLowerCase() || item.active_ingredient?.toLowerCase() === name.toLowerCase());
     const latest = administrations.find((entry) => entry.medication_id === med?.id);
-    const remaining = latest ? Math.max(0, new Date(latest.administered_at).getTime() + minimumHours * 3_600_000 - now) : 0;
-    return { name, med, latest, remaining };
+    const minimumHours = med ? configuredMinimumHours(child.id, med.id) : null;
+    const remaining = latest && minimumHours !== null ? Math.max(0, new Date(latest.administered_at).getTime() + minimumHours * 3_600_000 - now) : null;
+    return { name, med, latest, minimumHours, remaining };
   });
-  const countdown = (remaining: number) => remaining <= 0 ? "Mindestabstand erreicht" : `${Math.floor(remaining / 3_600_000)} Std. ${Math.floor((remaining % 3_600_000) / 60_000)} Min.`;
+  const countdown = (remaining: number | null, hasLatest: boolean) => remaining === null ? hasLatest ? "Mindestabstand einstellen" : "Keine Einnahme dokumentiert" : remaining <= 0 ? "Mindestabstand erreicht" : `${Math.floor(remaining / 3_600_000)} Std. ${Math.floor((remaining % 3_600_000) / 60_000)} Min.`;
 
   function exportIllness(illness: Illness) {
     const report = window.open("", "_blank");
@@ -167,7 +169,8 @@ export default function HealthView({ child, onBack, destination }: { child: Chil
       if (!Number.isFinite(parsedAmount) || parsedAmount <= 0 || parsedAmount > 10000) throw new Error("Bitte eine plausible Menge größer als 0 eingeben.");
       const latest = administrations.find((entry) => entry.medication_id === medication.id);
       if (latest && date.getTime() < new Date(latest.administered_at).getTime() - 5 * 60_000) throw new Error("Der Zeitpunkt liegt vor der letzten dokumentierten Einnahme dieses Medikaments.");
-      if (latest && date.getTime() - new Date(latest.administered_at).getTime() < minimumHours * 3_600_000) {
+      const minimumHours = configuredMinimumHours(child.id, medication.id);
+      if (latest && minimumHours !== null && date.getTime() - new Date(latest.administered_at).getTime() < minimumHours * 3_600_000) {
         const proceed = window.confirm(`Der dokumentierte Abstand liegt unter dem eingestellten Countdown-Mindestabstand von ${minimumHours} Stunden. Bitte ärztliche Vorgabe oder Packungsbeilage beachten. Einnahme trotzdem dokumentieren?`);
         if (!proceed) return;
       }
@@ -369,8 +372,7 @@ export default function HealthView({ child, onBack, destination }: { child: Chil
       <section className="children-card health-card medication-card" id="medications-section">
         <div className="section-heading"><div><p className="eyebrow">MEDIKAMENTE</p><h2>Einnahmen dokumentieren</h2></div><span className="action-icon"><Pill size={19} /></span></div>
         <p className="medication-safety">Keine Dosierungsempfehlung. Einnahmeabstände und Höchstmengen bitte nach ärztlicher Vorgabe oder Packungsbeilage beachten.</p>
-        <label className="interval-setting" htmlFor="minimum-hours">Mindestabstand für Countdown (Stunden)<input id="minimum-hours" type="number" min="1" max="24" step="1" value={minimumHours} onChange={(event) => setMinimumHours(Math.min(24, Math.max(1, Number(event.target.value) || 1)))} /></label>
-        <div className="medication-countdowns">{latestByMedication.map(({ name, latest, remaining }) => <div key={name}><strong>{name}</strong><b>{countdown(remaining)}</b><small>{latest ? `Zuletzt: ${formatDate(latest.administered_at)}` : "Noch keine Einnahme dokumentiert"}</small></div>)}</div>
+        <div className="medication-countdowns">{latestByMedication.map(({ name, med, latest, minimumHours, remaining }) => <div key={name}><strong>{name}</strong><b>{countdown(remaining, Boolean(latest))}</b><small>{latest ? `Zuletzt: ${formatDate(latest.administered_at)}` : "Noch keine Einnahme dokumentiert"}</small>{med ? <label className="timer-interval-setting" htmlFor={`minimum-hours-${med.id}`}>Mindestabstand für diesen Timer (Stunden)<input id={`minimum-hours-${med.id}`} type="number" min="1" max="24" step="1" placeholder="Einstellen" value={minimumHours ?? ""} onChange={(event) => { const raw = event.target.value; if (raw === "") localStorage.removeItem(minimumIntervalKey(child.id, med.id)); else localStorage.setItem(minimumIntervalKey(child.id, med.id), String(Math.min(24, Math.max(1, Number(raw) || 1)))); refreshIntervals((current) => current + 1); }} /></label> : <small>Lege das Medikament an, um den Timer einzustellen.</small>}</div>)}</div>
         <form className="family-form health-form" onSubmit={saveAdministration}>
           <label htmlFor="medication-name">Medikament</label><select id="medication-name" value={medicationId} onChange={(event) => { setMedicationId(event.target.value); }} required><option value="">Auswählen …</option>{medicationNames.map((name) => { const med = medications.find((item) => item.name.toLowerCase() === name.toLowerCase()); return <option key={name} value={med?.id ?? ""} disabled={!med}>{name}{med ? "" : " (zuerst hinzufügen)"}</option>; })}</select>
           <div className="medication-create">{medicationNames.map((name) => <button key={name} type="button" className="secondary-button" disabled={busy || medications.some((med) => med.name.toLowerCase() === name.toLowerCase())} onClick={() => void ensureMedication(name).catch((e: unknown) => setError(e instanceof Error ? e.message : "Medikament konnte nicht angelegt werden."))}>+ {name}</button>)}</div>
