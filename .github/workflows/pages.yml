@@ -2,7 +2,7 @@ name: Deploy GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches: [main, codex/kidscare-readiness]
   workflow_dispatch:
 
 permissions:
@@ -38,7 +38,7 @@ jobs:
           path: ./dist
 
   deploy:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/codex/kidscare-readiness'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
