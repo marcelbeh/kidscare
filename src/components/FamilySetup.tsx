@@ -70,11 +70,15 @@ export default function FamilySetup() {
       const count = await localDb.syncQueue.count();
       setPendingCount(count);
     };
+    const syncAndRefresh = async () => {
+      await syncPendingChildren();
+      await refreshPending();
+    };
     const onOnline = () => {
-      void syncPendingChildren().then(refreshPending);
+      void syncAndRefresh();
     };
     window.addEventListener("online", onOnline);
-    void refreshPending();
+    void syncAndRefresh();
     return () => window.removeEventListener("online", onOnline);
   }, []);
 
