@@ -194,3 +194,56 @@ button:focus-visible { outline: 3px solid #a9c6b4 !important; outline-offset: 3p
   .bottom-nav-icon { width: 25px; }
   .app-shell { padding-bottom: 125px; }
 }
+
+/* Understated Dark Premium */
+:root { color-scheme: dark; --navy:#111827; --card:#202B40; --coral:#FF817D; --violet:#8B80D9; --blue:#6498D5; --warm:#F5F3F0; --muted:#A3AEC0; --line:#334158; --sage:#6498D5; --sage-dark:#FF817D; --mint:#2B3A52; --cloud:#111827; --ink:#F5F3F0; }
+body { background:#111827; color:#F5F3F0; }
+.app-shell { width:min(100% - 32px, 620px); }
+.topbar { background:#111827eF; }
+.brand,.auth-brand,h1,h2,.action-copy strong,.family-row strong,.measurement-row strong { color:#F5F3F0; }
+.brand-mark { background:#FF817D; box-shadow:none; }
+.privacy-pill,.signout-button,.back-button { color:#C2CBD8; background:#202B40; border-color:#334158; }
+.welcome { padding-top:32px; }
+.eyebrow { color:#A3AEC0; }
+.intro,.auth-intro,.empty-state span,.action-copy small,.family-row small,.measurement-row small,.measurement-row>span,.temperature-stats small,.chart-caption,.medication-safety { color:#A3AEC0; }
+.children-card,.auth-card { color:#F5F3F0; background:#202B40; border-color:#334158; box-shadow:0 12px 34px #05091455; }
+.action-row,.family-row,.temperature-stats>div,.medication-countdowns>div,.temperature-chart { color:#F5F3F0; background:#182338; border-color:#334158; }
+.icon-button,.action-icon,.empty-icon,.auth-icon { color:#6498D5; background:#293a55; }
+.primary-button { color:#111827; background:#FF817D; box-shadow:none; }
+.primary-button:hover { background:#ff9995; }
+.secondary-button { color:#F5F3F0; background:#293a55; border-color:#435571; }
+.family-chip { color:#CBD3DF; background:#182338; border-color:#334158; }
+.family-chip.active,.bottom-nav-item.active { color:#F5F3F0; background:#334158; border-color:#6498D5; }
+.family-row-button:hover { background:#293a55; border-color:#6498D5; }
+.auth-form input,.family-form input,.health-form input,.health-form select,.interval-setting input,.amount-fields input,.amount-fields select { color:#F5F3F0; background:#182338; border-color:#43516a; color-scheme:dark; }
+.auth-form label,.family-form label { color:#CBD3DF; }
+.temperature-stats strong,.medication-countdowns b { color:#FF817D; }
+.temperature-chart .chart-area { fill:url(#feverFill); }
+.temperature-chart polyline { stroke:#FF817D; stroke-width:2.4; }
+.temperature-chart line { stroke:#3C4960; }
+.temperature-chart circle { fill:#202B40; stroke:#FF817D; }
+.temperature-chart .chart-value { fill:#F5F3F0; }
+.temperature-chart .chart-time { fill:#A3AEC0; }
+.temperature-chart .medication-mark { stroke:#8B80D9; stroke-width:.8; }
+.temperature-chart .medication-mark-label { fill:#B7AEFF; }
+.chart-head { display:flex; justify-content:space-between; align-items:center; }
+.chart-filters { display:flex; gap:4px; padding:3px; border-radius:10px; background:#111827; }
+.chart-filters button { min-width:38px; min-height:30px; border:0; border-radius:8px; color:#A3AEC0; background:transparent; font-size:11px; cursor:pointer; }
+.chart-filters button.selected { color:#F5F3F0; background:#334158; }
+.dashboard-overview { margin-top:23px; padding-top:20px; border-top:1px solid #334158; }
+.dashboard-hint { color:#A3AEC0; font-size:12px; line-height:1.55; }
+.status-dot { width:9px; height:9px; border-radius:50%; background:#6498D5; box-shadow:0 0 0 4px #6498D522; }
+.dashboard-actions { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:15px; }
+.dashboard-actions button { display:flex; min-height:70px; flex-direction:column; align-items:center; justify-content:center; gap:7px; border:1px solid #334158; border-radius:15px; color:#F5F3F0; background:#182338; font-size:11px; font-weight:650; cursor:pointer; }
+.dashboard-actions button:nth-child(1) svg { color:#FF817D; }
+.dashboard-actions button:nth-child(2) svg { color:#8B80D9; }
+.dashboard-actions button:nth-child(3) svg { color:#6498D5; }
+.bottom-navigation { border-color:#334158; background:#111827ed; box-shadow:0 -7px 25px #05091455; }
+.bottom-nav-item { color:#9CA9BC; }
+.bottom-nav-item.active { color:#F5F3F0; }
+.bottom-note { color:#7F8CA1; }
+.sync-warning,.medication-safety { color:#E3D8C6; background:#332e30; border-color:#60464a; }
+.success-message { color:#9fc7f1; }
+.auth-message { color:#FF9995; }
+button:focus-visible { outline-color:#6498D5 !important; }
+@media (min-width:760px) { .bottom-navigation { border:1px solid #334158; background:#202B40f2; } }

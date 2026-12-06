@@ -202,9 +202,9 @@ export default function FamilySetup() {
       {selectedChild ? (
         <HealthView child={selectedChild} onBack={() => { setSelectedChild(null); setActiveDestination("children"); }} destination={activeDestination} />
       ) : <section className="welcome">
-        <p className="eyebrow">FIEBER IM BLICK.</p>
-        <h1>Für euch da,<br/>wenn’s drauf ankommt.</h1>
-        <p className="intro">Wähle ein Kinderprofil, um Gesundheitsdaten einzusehen und zu erfassen.</p>
+        <p className="eyebrow">GUTEN ABEND</p>
+        <h1>Alles im Blick.</h1>
+        <p className="intro">Eure Familienübersicht für heute.</p>
       </section>}
 
       {!online && !selectedChild && <p className="sync-note" role="status">Keine Internetverbindung. Gespeicherte Kinderprofile bleiben auf diesem Gerät verfügbar.</p>}
@@ -262,6 +262,7 @@ export default function FamilySetup() {
               ))}
             </div>
           )}
+          {children.length > 0 && <div className="dashboard-overview"><div className="section-heading"><div><p className="eyebrow">HEUTE</p><h2>Gesundheit im Blick</h2></div><span className="status-dot" /></div><p className="dashboard-hint">Wähle ein Profil, um letzte Messwerte, Medikamentengaben und Timer zu sehen.</p><div className="dashboard-actions"><button type="button" onClick={() => navigate("fever")}><Thermometer size={17}/><span>Messen</span></button><button type="button" onClick={() => navigate("medications")}><Pill size={17}/><span>Medikamente</span></button><button type="button" onClick={() => navigate("reports")}><FileText size={17}/><span>PDF-Bericht</span></button></div></div>}
           <form className="family-form child-form" onSubmit={handleCreateChild}>
             <p className="eyebrow">KIND HINZUFÜGEN</p>
             <label htmlFor="child-first-name">Vorname</label>
