@@ -6,6 +6,10 @@ import { supabase } from "./supabase";
 export type ChildRecord = Tables<"children">;
 
 export async function listChildren(familyId: string): Promise<ChildRecord[]> {
+  const { data: sessionData } = await supabase?.auth.getSession() ?? { data: { session: null } };
+  const userId = sessionData.session?.user.id;
+  if (!userId) return [];
+
   const localRows = await localDb.children
     .where("family_id")
     .equals(familyId)
@@ -14,8 +18,8 @@ export async function listChildren(familyId: string): Promise<ChildRecord[]> {
 
   if (!supabase || !navigator.onLine) return localRows;
 
-  const pending = await localDb.syncQueue.where("table").equals("children").toArray();
-  const pendingIds = new Set(pending.map((item) => item.recordId));
+  const pending = await localDb.syncQueue.where("userId").equals(userId).toArray();
+  const pendingIds = new Set(pending.filter((item) => item.table === "children").map((item) => item.recordId));
 
   const { data, error } = await supabase
     .from("children")
@@ -58,6 +62,7 @@ export async function createChild(input: ChildInput): Promise<{ child: ChildReco
   await localDb.children.put(child);
   await queueSyncOperation({
     id: crypto.randomUUID(),
+    userId,
     table: "children",
     recordId: child.id,
     operation: "upsert",
@@ -73,10 +78,12 @@ export async function createChild(input: ChildInput): Promise<{ child: ChildReco
 export async function syncPendingChildren(): Promise<void> {
   if (!supabase || !navigator.onLine) return;
 
-  const pending = await localDb.syncQueue
-    .where("table")
-    .equals("children")
-    .toArray();
+  const { data: sessionData } = await supabase.auth.getSession();
+  const userId = sessionData.session?.user.id;
+  if (!userId) return;
+
+  const pending = (await localDb.syncQueue.where("userId").equals(userId).toArray())
+    .filter((operation) => operation.table === "children");
 
   for (const operation of pending) {
     const payload = operation.payload as TablesInsert<"children">;
@@ -91,4 +98,12 @@ export async function syncPendingChildren(): Promise<void> {
       await localDb.syncQueue.delete(operation.id);
     }
   }
+}
+
+export async function countPendingForCurrentUser(): Promise<number> {
+  if (!supabase) return 0;
+  const { data } = await supabase.auth.getSession();
+  const userId = data.session?.user.id;
+  if (!userId) return 0;
+  return localDb.syncQueue.where("userId").equals(userId).count();
 }
