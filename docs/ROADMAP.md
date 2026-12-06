@@ -4,7 +4,8 @@
 - [x] Create private repository and application shell
 - [x] Define product safety and privacy principles
 - [x] Add React + TypeScript + Vite foundation
-- [ ] Install dependencies and verify build in a runnable workspace
+- [x] Add npm lockfile and install project dependencies
+- [ ] Verify build in a runnable workspace
 - [x] Add unit-test setup and CI workflow
 
 ## P2 — Data and offline foundation
@@ -13,6 +14,7 @@
 - [x] Add generated Supabase database types
 - [x] Define Zod-validated domain input models
 - [x] Add Dexie local database and a durable sync queue
+- [x] Show offline, failed-sync, and conflict states for child-profile changes
 - [x] Add typed Supabase client using public anon key only
 - [ ] Implement sync processing, retry and conflict resolution
 - [ ] Verify TypeScript, tests and production build in a runnable workspace
@@ -22,6 +24,7 @@
 - [x] Atomic family creation with owner membership
 - [ ] Family invitations and member management
 - [x] Child profile creation/listing with local IndexedDB persistence
+- [x] Restrict cached child reads to a locally cached family membership for the current account
 - [ ] Child profile editing/deletion and weight history
 - [ ] Secure invitations with server-side authorization
 
@@ -42,6 +45,7 @@
 
 ## P7 — Security and release
 - [ ] Review RLS for every table and RPC
+- [ ] Correct the existing owner family-delete policy before enabling family deletion
 - [ ] Define and implement at-rest protection for sensitive IndexedDB data, including key lifecycle
 - [ ] Test cross-account local cache isolation and offline access after membership revocation
 - [ ] Verify data export and account deletion

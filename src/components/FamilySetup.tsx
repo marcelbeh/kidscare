@@ -2,7 +2,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { LogOut, Plus, Users, UserRound, RefreshCw } from "lucide-react";
 import type { Tables } from "../integrations/supabase/database.types";
 import { createFamily, listMyFamilies, type FamilySummary } from "../lib/family-repository";
-import { countPendingForCurrentUser, createChild, listChildren, syncPendingChildren } from "../lib/child-repository";
+import { createChild, getSyncStatusForCurrentUser, listChildren, syncPendingChildren } from "../lib/child-repository";
+import type { SyncStatusSummary } from "../domain/sync-status";
 import { supabase } from "../lib/supabase";
 
 type ChildRecord = Tables<"children">;
@@ -20,7 +21,8 @@ export default function FamilySetup() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [pendingCount, setPendingCount] = useState(0);
+  const [syncStatus, setSyncStatus] = useState<SyncStatusSummary>({ pending: 0, failed: 0, conflicts: 0 });
+  const [online, setOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine);
 
   async function refreshFamilies() {
     setLoading(true);
@@ -65,20 +67,38 @@ export default function FamilySetup() {
   }, [selectedFamilyId]);
 
   useEffect(() => {
-    const refreshPending = async () => {
-      setPendingCount(await countPendingForCurrentUser());
+    let active = true;
+    const refreshStatus = async () => {
+      const status = await getSyncStatusForCurrentUser();
+      if (active) setSyncStatus(status);
     };
     const syncAndRefresh = async () => {
       await syncPendingChildren();
-      await refreshPending();
+      await refreshStatus();
     };
     const onOnline = () => {
+      setOnline(true);
       void syncAndRefresh();
     };
+    const onOffline = () => {
+      setOnline(false);
+      void refreshStatus();
+    };
     window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
     void syncAndRefresh();
-    return () => window.removeEventListener("online", onOnline);
+    return () => {
+      active = false;
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+    };
   }, []);
+
+  async function handleRetrySync() {
+    if (!online) return;
+    await syncPendingChildren();
+    setSyncStatus(await getSyncStatusForCurrentUser());
+  }
 
   async function handleCreateFamily(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -115,8 +135,12 @@ export default function FamilySetup() {
       setChildren((current) => [...current, result.child].sort((a, b) => a.first_name.localeCompare(b.first_name)));
       setNotice(result.synced
         ? "Profil gespeichert."
-        : "Profil lokal gespeichert. Synchronisierung steht noch aus.");
-      setPendingCount(await countPendingForCurrentUser());
+        : result.syncStatus === "conflict"
+          ? "Profil lokal gespeichert. Die Synchronisierung ist in Konflikt geraten und braucht eine Prüfung."
+          : result.syncStatus === "failed"
+            ? "Profil lokal gespeichert. Die Synchronisierung ist fehlgeschlagen und kann erneut versucht werden."
+            : "Profil lokal gespeichert. Synchronisierung steht noch aus.");
+      setSyncStatus(await getSyncStatusForCurrentUser());
     } catch {
       setError("Das Kinderprofil konnte nicht gespeichert werden. Bitte Eingaben prüfen und erneut versuchen.");
     } finally {
@@ -145,6 +169,8 @@ export default function FamilySetup() {
         <h1>Gesundheit im Blick.</h1>
         <p className="intro">Lege eure Familienprofile an. Gesundheitsdokumentation folgt darauf.</p>
       </section>
+
+      {!online && <p className="sync-note" role="status">Keine Internetverbindung. Gespeicherte Kinderprofile bleiben auf diesem Gerät verfügbar.</p>}
 
       {loading ? (
         <section className="children-card"><p className="intro">Familien werden geladen …</p></section>
@@ -211,7 +237,12 @@ export default function FamilySetup() {
             </button>
           </form>
           {notice && <p className="success-message" role="status">{notice}</p>}
-          {pendingCount > 0 && <p className="sync-note"><RefreshCw size={13} /> {pendingCount} Eintrag wartet auf Synchronisierung.</p>}
+          {syncStatus.pending > 0 && <p className="sync-note" role="status"><RefreshCw size={13} /> {syncStatus.pending} {syncStatus.pending === 1 ? "Eintrag wartet" : "Einträge warten"} auf Synchronisierung.</p>}
+          {syncStatus.failed > 0 && <div className="sync-warning" role="status">
+            <span>{syncStatus.failed} {syncStatus.failed === 1 ? "Eintrag konnte" : "Einträge konnten"} nicht synchronisiert werden. Die Daten bleiben lokal gespeichert.</span>
+            <button type="button" className="text-button" onClick={() => void handleRetrySync()} disabled={!online}>Erneut versuchen</button>
+          </div>}
+          {syncStatus.conflicts > 0 && <p className="sync-warning" role="status">{syncStatus.conflicts} Änderung {syncStatus.conflicts === 1 ? "braucht" : "brauchen"} eine Prüfung. Es wurde nichts überschrieben.</p>}
         </section>
       )}
       {error && <p className="auth-message" role="alert">{error}</p>}

@@ -40,4 +40,7 @@ npm run build
 - Generated Supabase TypeScript types are committed.
 - Zod input schemas, Dexie offline database and sync queue foundation are in place.
 - Email sign-in/registration screens, atomic family creation, child profile creation/listing and a local pending-sync queue are implemented. Child profile editing/deletion, family invitations and complete conflict-aware sync are not implemented yet.
-- Build and tests still need to be executed in a runnable workspace.
+- Child-profile sync now keeps local writes on network errors, separates failed writes from ID conflicts, and displays offline/sync states. Cached child reads require a family membership cached for the signed-in user.
+- `package-lock.json` is committed and CI installs with `npm ci`; the workflow no longer edits dependencies or pushes commits.
+- Local checks on the ChatGPT macOS Node runtime: TypeScript passes. Vitest, Vite dev startup, and production build are blocked before application code loads because macOS rejects Rollup's downloaded native addon under this Node runtime's code-signing policy. The Ubuntu GitHub Actions run is the cross-check for these commands.
+- IndexedDB content is not encrypted at rest. Full cross-account cache lifecycle, membership-revocation handling, and conflict resolution UX remain on the release roadmap.

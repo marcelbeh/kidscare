@@ -8,7 +8,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   verify:
@@ -18,18 +18,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install dependencies and generate exact lockfile
-        run: npm install --save-exact
-      - name: Commit lockfile and exact dependency versions
-        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-        run: |
-          if ! git diff --quiet -- package.json package-lock.json; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add package.json package-lock.json
-            git commit -m "chore: pin dependencies and add npm lockfile"
-            git push
-          fi
+          cache: npm
+      - name: Install dependencies from the lockfile
+        run: npm ci
       - run: npm run typecheck
       - run: npm run test
       - run: npm run build
