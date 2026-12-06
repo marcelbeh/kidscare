@@ -109,8 +109,8 @@ export default function FamilySetup() {
       setFamilyName("");
       await refreshFamilies();
       setSelectedFamilyId(id);
-    } catch {
-      setError("Die Familie konnte nicht angelegt werden. Bitte erneut versuchen.");
+    } catch (creationError) {
+      setError(creationError instanceof Error ? creationError.message : "Die Familie konnte nicht angelegt werden. Bitte später erneut versuchen.");
     } finally {
       setBusy(false);
     }
