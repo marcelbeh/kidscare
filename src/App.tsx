@@ -1,67 +1,50 @@
-import { Activity, CalendarDays, ClipboardList, HeartPulse, Plus, ShieldCheck, Users } from "lucide-react";
-
-const actions = [
-  { label: "Temperatur erfassen", detail: "Messwert und Messmethode dokumentieren", icon: Activity },
-  { label: "Symptom notieren", detail: "Beobachtungen festhalten", icon: ClipboardList },
-  { label: "Eintrag hinzufügen", detail: "Eine neue Notiz anlegen", icon: Plus },
-];
+import { useEffect, useState } from "react";
+import type { Session } from "@supabase/supabase-js";
+import AuthScreen from "./components/AuthScreen";
+import FamilySetup from "./components/FamilySetup";
+import { isSupabaseConfigured, supabase } from "./lib/supabase";
 
 export default function App() {
-  return (
-    <main className="app-shell">
-      <header className="topbar">
-        <a className="brand" href="/" aria-label="KidsCare Startseite">
-          <span className="brand-mark"><HeartPulse size={19} strokeWidth={2.2} /></span>
-          <span>KidsCare</span>
-        </a>
-        <span className="privacy-pill"><ShieldCheck size={14} /> Privat & sicher</span>
-      </header>
+  const [session, setSession] = useState<Session | null>(null);
+  const [loading, setLoading] = useState(true);
 
-      <section className="welcome">
-        <p className="eyebrow">FAMILIENÜBERSICHT</p>
-        <h1>Gesundheit im Blick.</h1>
-        <p className="intro">Alle wichtigen Beobachtungen und Einträge an einem Ort.</p>
-      </section>
+  useEffect(() => {
+    if (!supabase) {
+      setLoading(false);
+      return;
+    }
 
-      <section className="children-card">
-        <div className="section-heading">
-          <div>
-            <p className="eyebrow">DEINE FAMILIE</p>
-            <h2>Kinderprofile</h2>
-          </div>
-          <button className="icon-button" aria-label="Kind hinzufügen"><Plus size={19} /></button>
-        </div>
-        <div className="empty-state">
-          <div className="empty-icon"><Users size={23} /></div>
-          <strong>Noch keine Kinderprofile</strong>
-          <span>Lege ein Profil an, um Gesundheitsdaten übersichtlich zu dokumentieren.</span>
-          <button className="primary-button"><Plus size={17} /> Erstes Profil anlegen</button>
-        </div>
-      </section>
+    void supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+      setLoading(false);
+    });
 
-      <section className="quick-section">
-        <div className="section-heading">
-          <div>
-            <p className="eyebrow">SCHNELLERFASSUNG</p>
-            <h2>Was möchtest du tun?</h2>
-          </div>
-        </div>
-        <div className="action-list">
-          {actions.map(({ label, detail, icon: Icon }) => (
-            <button className="action-row" key={label} disabled>
-              <span className="action-icon"><Icon size={19} /></span>
-              <span className="action-copy"><strong>{label}</strong><small>{detail}</small></span>
-              <span className="action-arrow">›</span>
-            </button>
-          ))}
-        </div>
-        <p className="coming-soon">Die Erfassung wird in den nächsten Entwicklungsphasen aktiviert.</p>
-      </section>
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession);
+    });
 
-      <footer className="bottom-note">
-        <CalendarDays size={15} />
-        <span>Deine Einträge. Deine Familie. Deine Kontrolle.</span>
-      </footer>
-    </main>
-  );
+    return () => listener.subscription.unsubscribe();
+  }, []);
+
+  if (!isSupabaseConfigured) {
+    return (
+      <main className="auth-shell">
+        <div className="auth-brand"><span className="brand-mark">K</span><span>KidsCare</span></div>
+        <section className="auth-card">
+          <p className="eyebrow">KONFIGURATION</p>
+          <h1>Supabase verbinden.</h1>
+          <p className="auth-intro">
+            Hinterlege VITE_SUPABASE_URL und VITE_SUPABASE_ANON_KEY in deiner lokalen Umgebung.
+            Es wird kein geheimer Service-Key im Browser benötigt.
+          </p>
+        </section>
+      </main>
+    );
+  }
+
+  if (loading) {
+    return <main className="auth-shell"><p className="intro">KidsCare wird geladen …</p></main>;
+  }
+
+  return session ? <FamilySetup /> : <AuthScreen />;
 }
