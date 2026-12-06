@@ -2,8 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { LogOut, Plus, Users, UserRound, RefreshCw } from "lucide-react";
 import type { Tables } from "../integrations/supabase/database.types";
 import { createFamily, listMyFamilies, type FamilySummary } from "../lib/family-repository";
-import { createChild, listChildren, syncPendingChildren } from "../lib/child-repository";
-import { localDb } from "../lib/local-db";
+import { countPendingForCurrentUser, createChild, listChildren, syncPendingChildren } from "../lib/child-repository";
 import { supabase } from "../lib/supabase";
 
 type ChildRecord = Tables<"children">;
@@ -67,8 +66,7 @@ export default function FamilySetup() {
 
   useEffect(() => {
     const refreshPending = async () => {
-      const count = await localDb.syncQueue.count();
-      setPendingCount(count);
+      setPendingCount(await countPendingForCurrentUser());
     };
     const syncAndRefresh = async () => {
       await syncPendingChildren();
