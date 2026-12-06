@@ -7,24 +7,67 @@ export type FamilySummary = Pick<
   "id" | "name" | "created_by" | "created_at" | "updated_at"
 >;
 
+export class FamilyCreationError extends Error {
+  constructor(message: string, readonly kind: "auth" | "permission" | "network" | "invalid" | "unknown") {
+    super(message);
+    this.name = "FamilyCreationError";
+  }
+}
+
 /**
  * Creates the family and its owner membership in one database transaction.
  * Requires an authenticated Supabase session.
  */
 export async function createFamily(name: string): Promise<string> {
   const client = supabase;
-  if (!client) throw new Error("Supabase ist noch nicht konfiguriert.");
+  if (!client) throw new FamilyCreationError("Der Familiendienst ist nicht konfiguriert. Bitte später erneut versuchen.", "unknown");
 
   const normalizedName = name.trim();
   if (normalizedName.length < 1 || normalizedName.length > 120) {
-    throw new Error("Der Familienname muss zwischen 1 und 120 Zeichen lang sein.");
+    throw new FamilyCreationError("Der Familienname muss zwischen 1 und 120 Zeichen lang sein.", "invalid");
   }
 
-  const { data, error } = await client.rpc("create_family_with_owner", {
-    family_name: normalizedName,
-  });
+  let sessionResult;
+  try {
+    sessionResult = await client.auth.getSession();
+  } catch (cause) {
+    console.error("Family creation session check failed", { type: cause instanceof Error ? cause.name : typeof cause });
+    throw new FamilyCreationError("Der Server ist gerade nicht erreichbar. Prüfe deine Internetverbindung und versuche es erneut.", "network");
+  }
+  if (sessionResult.error && sessionResult.error.message.toLowerCase().includes("fetch")) {
+    throw new FamilyCreationError("Der Server ist gerade nicht erreichbar. Prüfe deine Internetverbindung und versuche es erneut.", "network");
+  }
+  if (sessionResult.error || !sessionResult.data.session) {
+    throw new FamilyCreationError("Deine Anmeldung ist abgelaufen. Bitte melde dich erneut an.", "auth");
+  }
 
-  if (error) throw new Error("Die Familie konnte nicht angelegt werden.");
+  let result;
+  try {
+    result = await client.rpc("create_family_with_owner", { family_name: normalizedName });
+  } catch (cause) {
+    console.error("Family creation RPC request failed", { type: cause instanceof Error ? cause.name : typeof cause });
+    throw new FamilyCreationError("Der Server ist gerade nicht erreichbar. Prüfe deine Internetverbindung und versuche es erneut.", "network");
+  }
+  const { data, error } = result;
+
+  if (error) {
+    // Keep diagnostics useful without logging names, JWTs, or database details.
+    console.error("Family creation RPC failed", { code: error.code });
+    if (!error.code || error.message.toLowerCase().includes("fetch")) {
+      throw new FamilyCreationError("Der Server ist gerade nicht erreichbar. Prüfe deine Internetverbindung und versuche es erneut.", "network");
+    }
+    if (error.code === "PGRST301" || error.code === "PGRST302") {
+      throw new FamilyCreationError("Deine Anmeldung ist abgelaufen. Bitte melde dich erneut an.", "auth");
+    }
+    if (error.code === "42501") {
+      throw new FamilyCreationError("Dein Konto darf diese Familie nicht anlegen. Bitte melde dich erneut an oder wende dich an den Support.", "permission");
+    }
+    if (error.code === "22023" || error.code === "23514") {
+      throw new FamilyCreationError("Der Familienname muss zwischen 1 und 120 Zeichen lang sein.", "invalid");
+    }
+    throw new FamilyCreationError("Die Familie konnte wegen eines Serverfehlers nicht angelegt werden. Bitte später erneut versuchen.", "unknown");
+  }
+  if (!data) throw new FamilyCreationError("Der Server hat keine Familien-ID zurückgegeben. Bitte später erneut versuchen.", "unknown");
   return data;
 }
 
