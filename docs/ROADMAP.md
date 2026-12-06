@@ -5,17 +5,20 @@
 - [x] Define product safety and privacy principles
 - [x] Add React + TypeScript + Vite foundation
 - [ ] Install dependencies and verify build in a runnable workspace
-- [ ] Add linting, unit-test setup and CI
+- [x] Add unit-test setup and CI workflow
 
 ## P2 — Data and offline foundation
-- [ ] Inspect existing `kc_*` schemas and policies in the linked Supabase project
-- [ ] Define typed domain models and validation schemas
-- [ ] Add Dexie local database and repository layer
-- [ ] Add Supabase client using public anon key only
-- [ ] Design safe sync and conflict handling
+- [x] Reset the former Kitalino application schema
+- [x] Create the KidsCare core schema with RLS on every exposed application table
+- [x] Add generated Supabase database types
+- [x] Define Zod-validated domain input models
+- [x] Add Dexie local database and a durable sync queue
+- [x] Add typed Supabase client using public anon key only
+- [ ] Implement sync processing, retry and conflict resolution
+- [ ] Verify TypeScript, tests and production build in a runnable workspace
 
 ## P3 — Family and child profiles
-- [ ] Authentication and family membership
+- [ ] Authentication and family onboarding
 - [ ] Child profile CRUD and weight history
 - [ ] Secure invitations with server-side authorization
 
@@ -45,4 +48,5 @@
 - Never generate medication doses, intervals or alternating schedules.
 - Measurement methods are not interchangeable; store and display the selected method.
 - Timer reminders mean only “recheck later”, never “medication may be administered”.
-- Additive database migrations only; preserve existing `kc_*` data and unrelated `caro_*` tables.
+- Do not log health data or send it to analytics or third-party AI.
+- Never expose service-role or secret keys in the browser.
