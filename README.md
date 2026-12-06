@@ -39,5 +39,5 @@ npm run build
 - Database reset and KidsCare core schema applied to the Frankfurt project.
 - Generated Supabase TypeScript types are committed.
 - Zod input schemas, Dexie offline database and sync queue foundation are in place.
-- Authentication screens, family onboarding, child profile CRUD and live sync are not implemented yet.
+- Email sign-in/registration screens and atomic family creation are implemented. Child profile CRUD, family invitations and live sync are not implemented yet.
 - Build and tests still need to be executed in a runnable workspace.
