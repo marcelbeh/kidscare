@@ -11,9 +11,20 @@ insert into auth.users (
   ('00000000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'owner-test@example.invalid', '', now(), '{"provider":"email","providers":["email"]}', '{}', now(), now(), false, false),
   ('00000000-0000-4000-8000-000000000002', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'member-test@example.invalid', '', now(), '{"provider":"email","providers":["email"]}', '{}', now(), now(), false, false);
 
-select plan(14);
+select plan(15);
 
--- Authenticated RPC with no identity is rejected.
+-- Anonymous clients cannot execute the RPC at all.
+set local role anon;
+select set_config('request.jwt.claim.sub', '', true);
+select throws_ok(
+  $$select public.create_family_with_owner('Anonymous attempt')$$,
+  '42501',
+  null,
+  'anonymous caller cannot create a family'
+);
+
+-- Authenticated RPC with no identity is also rejected.
+reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '', true);
 select throws_ok(
