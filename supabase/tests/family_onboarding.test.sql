@@ -11,14 +11,7 @@ insert into auth.users (
   ('00000000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'owner-test@example.invalid', '', now(), '{"provider":"email","providers":["email"]}', '{}', now(), now(), false, false),
   ('00000000-0000-4000-8000-000000000002', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'member-test@example.invalid', '', now(), '{"provider":"email","providers":["email"]}', '{}', now(), now(), false, false);
 
-create temporary table family_test_context (
-  family_id uuid,
-  family_name text
-) on commit drop;
-grant usage on schema pg_temp to authenticated, anon;
-grant select, insert, update on pg_temp.family_test_context to authenticated, anon;
-
-select plan(10);
+select plan(11);
 
 -- Authenticated RPC with no identity is rejected.
 set local role authenticated;
@@ -32,17 +25,22 @@ select throws_ok(
 
 select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000001', true);
 select lives_ok(
-  $$insert into pg_temp.family_test_context(family_id, family_name)
-    values (public.create_family_with_owner('Owner test family'), 'Owner test family')$$,
+  $$select public.create_family_with_owner('pgTAP family 00000000-0000-4000-8000-000000000001')$$,
   'authenticated user can create a family'
 );
 select is(
-  (select fm.role from public.family_members fm join pg_temp.family_test_context c on c.family_id = fm.family_id),
+  (select fm.role from public.family_members fm join public.families f on f.id = fm.family_id
+    where f.name = 'pgTAP family 00000000-0000-4000-8000-000000000001'),
   'owner',
   'creator is automatically the owner'
 );
 select ok(
-  exists(select 1 from public.families f join pg_temp.family_test_context c on c.family_id = f.id),
+  exists(select 1 from public.families where name = 'pgTAP family 00000000-0000-4000-8000-000000000001'
+    and created_by = auth.uid()),
+  'created_by is always the authenticated user'
+);
+select ok(
+  exists(select 1 from public.families where name = 'pgTAP family 00000000-0000-4000-8000-000000000001'),
   'owner can read the newly created family'
 );
 select throws_ok(
@@ -85,7 +83,6 @@ select throws_ok(
 reset role;
 drop trigger test_reject_owner_insert on public.family_members;
 drop function private.test_reject_owner_insert();
-set local role authenticated;
 select is(
   (select count(*)::integer from public.families where name = 'Must roll back'),
   0,
@@ -93,10 +90,12 @@ select is(
 );
 
 -- A second authenticated user cannot add themselves as owner or alter the first user's family.
+set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000002', true);
 select throws_ok(
   $$insert into public.family_members(family_id, user_id, role)
-    select family_id, auth.uid(), 'owner' from pg_temp.family_test_context$$,
+    select id, auth.uid(), 'owner' from public.families
+    where name = 'pgTAP family 00000000-0000-4000-8000-000000000001'$$,
   '42501',
   null,
   'another user cannot take over a family'
@@ -104,7 +103,7 @@ select throws_ok(
 select is(
   (with changed as (
     update public.families f set name = 'Hijacked'
-    from pg_temp.family_test_context c where f.id = c.family_id returning f.id
+    where f.name = 'pgTAP family 00000000-0000-4000-8000-000000000001' returning f.id
   ) select count(*)::integer from changed),
   0,
   'ordinary user cannot modify a foreign family'
