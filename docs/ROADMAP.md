@@ -21,7 +21,8 @@
 - [x] Email authentication UI and session handling
 - [x] Atomic family creation with owner membership
 - [ ] Family invitations and member management
-- [ ] Child profile CRUD and weight history
+- [x] Child profile creation/listing with local IndexedDB persistence
+- [ ] Child profile editing/deletion and weight history
 - [ ] Secure invitations with server-side authorization
 
 ## P4 — Health documentation
