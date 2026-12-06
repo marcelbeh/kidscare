@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { ArrowLeft, Plus, Thermometer, Activity, Pill } from "lucide-react";
+import { ArrowLeft, Plus, Thermometer, Activity, Pill, FileDown } from "lucide-react";
 import type { Tables } from "../integrations/supabase/database.types";
 import { supabase } from "../lib/supabase";
+import { buildHealthReportHtml } from "../lib/health-report";
 
 type Child = Tables<"children">;
 type Reading = Tables<"temperature_entries">;
@@ -89,6 +90,14 @@ export default function HealthView({ child, onBack }: { child: Child; onBack: ()
   });
   const countdown = (remaining: number) => remaining <= 0 ? "Mindestabstand erreicht" : `${Math.floor(remaining / 3_600_000)} Std. ${Math.floor((remaining % 3_600_000) / 60_000)} Min.`;
 
+  function exportIllness(illness: Illness) {
+    const report = window.open("", "_blank");
+    if (!report) { setError("Der PDF-Export wurde vom Browser blockiert. Bitte Pop-ups für KidsCare erlauben."); return; }
+    report.document.open();
+    report.document.write(buildHealthReportHtml(child, illness, readings, medications, administrations));
+    report.document.close();
+  }
+
   async function saveReading(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setError("");
     try {
@@ -167,12 +176,12 @@ export default function HealthView({ child, onBack }: { child: Child; onBack: ()
     {loading ? <section className="children-card"><p className="intro">Gesundheitsdaten werden geladen …</p></section> : <>
       <section className="children-card health-card">
         <div className="section-heading"><div><p className="eyebrow">ERKRANKUNG</p><h2>{activeIllness ? activeIllness.title : "Keine aktive Erkrankung"}</h2></div><span className="action-icon"><Activity size={19} /></span></div>
-        {activeIllness ? <div className="illness-active"><span>Seit {formatDate(activeIllness.started_at)}</span><button type="button" className="secondary-button" disabled={busy} onClick={() => void endIllness(activeIllness)}>Erkrankung beenden</button></div> : <form className="family-form health-form" onSubmit={startIllness}>
+        {activeIllness ? <div className="illness-active"><span>Seit {formatDate(activeIllness.started_at)}</span><button type="button" className="secondary-button" onClick={() => exportIllness(activeIllness)}><FileDown size={16} /> PDF exportieren</button><button type="button" className="secondary-button" disabled={busy} onClick={() => void endIllness(activeIllness)}>Erkrankung beenden</button></div> : <form className="family-form health-form" onSubmit={startIllness}>
           <label htmlFor="illness-title">Bezeichnung</label><input id="illness-title" value={illnessTitle} onChange={(event) => setIllnessTitle(event.target.value)} maxLength={120} placeholder="z. B. Erkältung" required />
           <label htmlFor="illness-start">Beginn</label><input id="illness-start" type="datetime-local" value={startedAt} onChange={(event) => setStartedAt(event.target.value)} required />
           <button className="primary-button" disabled={busy}><Plus size={16} /> Erkrankung starten</button>
         </form>}
-        {illnesses.filter((item) => item.ended_at).slice(0, 3).map((item) => <p className="past-illness" key={item.id}>{item.title} · {formatDate(item.started_at)} bis {formatDate(item.ended_at!)}</p>)}
+        {illnesses.filter((item) => item.ended_at).slice(0, 3).map((item) => <div className="illness-active past-illness" key={item.id}><span>{item.title} · {formatDate(item.started_at)} bis {formatDate(item.ended_at!)}</span><button type="button" className="secondary-button" onClick={() => exportIllness(item)}><FileDown size={16} /> PDF exportieren</button></div>)}
       </section>
       <section className="children-card health-card">
         <div className="section-heading"><div><p className="eyebrow">TEMPERATUR</p><h2>Messwerte</h2></div><span className="action-icon"><Thermometer size={19} /></span></div>
