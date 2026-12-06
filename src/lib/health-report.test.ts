@@ -13,6 +13,8 @@ const administrations = [
   { id: "a", family_id: "f", child_id: "c", illness_id: "i", medication_id: "p", administered_at: "2026-01-01T11:00:00Z", recorded_amount: 5, amount_unit: "ml" },
   { id: "b", family_id: "f", child_id: "c", illness_id: "i", medication_id: "b", administered_at: "2026-01-01T12:00:00Z", recorded_amount: 2, amount_unit: "ml" },
 ] as Tables<"medication_administrations">[];
+const symptoms = [{ id: "s", family_id: "f", child_id: "c", illness_id: "i", symptom: "Husten & Fieber", severity: "moderate", observed_at: "2026-01-01T09:00:00Z", note: "Nachts" }] as Tables<"symptom_entries">[];
+const notes = [{ id: "n", family_id: "f", child_id: "c", illness_id: "i", title: "Verlauf", body: "Ruhig geschlafen", recorded_at: "2026-01-01T10:00:00Z" }] as Tables<"care_notes">[];
 
 describe("health PDF report", () => {
   it("includes child, illness, chronological tables, and separately colored medication markers", () => {
@@ -26,5 +28,13 @@ describe("health PDF report", () => {
     expect(html).toContain("#dc2626");
     expect(html).toContain("#2563eb");
     expect(html).toContain("window.print()");
+  });
+
+  it("includes illness symptoms and notes with escaped user text", () => {
+    const html = buildHealthReportHtml(child, illness, [reading], meds, administrations, symptoms, notes);
+    expect(html).toContain("Symptome");
+    expect(html).toContain("Husten &amp; Fieber");
+    expect(html).toContain("moderate");
+    expect(html).toContain("Ruhig geschlafen");
   });
 });

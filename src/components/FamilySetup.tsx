@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { LogOut, Plus, Users, UserRound, RefreshCw, House, Thermometer, Pill, FileText } from "lucide-react";
+import { LogOut, Plus, Users, UserRound, RefreshCw, House, Thermometer, Pill, FileText, ClipboardList } from "lucide-react";
 import type { Tables } from "../integrations/supabase/database.types";
 import { createFamily, listMyFamilies, type FamilySummary } from "../lib/family-repository";
 import { createChild, getSyncStatusForCurrentUser, listChildren, syncPendingChildren } from "../lib/child-repository";
@@ -8,7 +8,13 @@ import { supabase } from "../lib/supabase";
 import HealthView from "./HealthView";
 
 type ChildRecord = Tables<"children">;
-type Destination = "home" | "children" | "fever" | "medications" | "reports";
+type Destination = "home" | "children" | "fever" | "medications" | "reports" | "symptoms";
+type DashboardReading = { value_celsius: number; measured_at: string };
+type DashboardAdministration = { medication_id: string; administered_at: string; recorded_amount: number | null; amount_unit: string | null };
+type DashboardIllness = { title: string; started_at: string };
+type ChildSnapshot = { reading: DashboardReading | null; administrations: DashboardAdministration[]; medicationNames: Record<string, string>; illness: DashboardIllness | null };
+const dashboardDate = (value: string) => new Date(value).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" });
+const remainingLabel = (remaining: number) => remaining <= 0 ? "Abstand erreicht" : `${Math.floor(remaining / 3_600_000)} Std. ${Math.floor((remaining % 3_600_000) / 60_000)} Min. verbleibend`;
 
 const navigation: { id: Destination; label: string; Icon: typeof House }[] = [
   { id: "home", label: "Zuhause", Icon: House },
@@ -35,6 +41,8 @@ export default function FamilySetup() {
   const [online, setOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine);
   const [selectedChild, setSelectedChild] = useState<ChildRecord | null>(null);
   const [activeDestination, setActiveDestination] = useState<Destination>("home");
+  const [healthByChild, setHealthByChild] = useState<Record<string, ChildSnapshot>>({});
+  const [dashboardNow, setDashboardNow] = useState(Date.now());
 
   function navigate(destination: Destination) {
     setError("");
@@ -100,6 +108,39 @@ export default function FamilySetup() {
       });
     return () => { active = false; };
   }, [selectedFamilyId]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setDashboardNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!selectedFamilyId || children.length === 0 || !supabase) { setHealthByChild({}); return; }
+    let active = true;
+    const ids = children.map((child) => child.id);
+    void Promise.all([
+      supabase.from("temperature_entries").select("child_id,value_celsius,measured_at").eq("family_id", selectedFamilyId).in("child_id", ids).is("deleted_at", null).order("measured_at", { ascending: false }),
+      supabase.from("medication_administrations").select("child_id,medication_id,administered_at,recorded_amount,amount_unit").eq("family_id", selectedFamilyId).in("child_id", ids).is("deleted_at", null).order("administered_at", { ascending: false }),
+      supabase.from("medications").select("id,name,child_id").eq("family_id", selectedFamilyId).in("child_id", ids).is("deleted_at", null),
+      supabase.from("illness_episodes").select("child_id,title,started_at").eq("family_id", selectedFamilyId).in("child_id", ids).is("deleted_at", null).is("ended_at", null),
+    ]).then(([readings, administrations, meds, illnesses]) => {
+      if (!active) return;
+      if (readings.error || administrations.error || meds.error || illnesses.error) { setError("Die Gesundheitsübersicht konnte nicht geladen werden."); return; }
+      const byId: Record<string, ChildSnapshot> = {};
+      children.forEach((child) => {
+        const reading = readings.data?.find((row) => row.child_id === child.id);
+        const names = Object.fromEntries((meds.data?.filter((row) => row.child_id === child.id) ?? []).map((med) => [med.id, med.name]));
+        byId[child.id] = {
+          reading: reading ? { value_celsius: reading.value_celsius, measured_at: reading.measured_at } : null,
+          administrations: (administrations.data?.filter((row) => row.child_id === child.id) ?? []).slice(0, 3).map(({ medication_id, administered_at, recorded_amount, amount_unit }) => ({ medication_id, administered_at, recorded_amount, amount_unit })),
+          medicationNames: names,
+          illness: (() => { const row = illnesses.data?.find((entry) => entry.child_id === child.id); return row ? { title: row.title, started_at: row.started_at } : null; })(),
+        };
+      });
+      setHealthByChild(byId);
+    }).catch(() => { if (active) setError("Die Gesundheitsübersicht konnte nicht geladen werden."); });
+    return () => { active = false; };
+  }, [selectedFamilyId, children]);
 
   useEffect(() => {
     let active = true;
@@ -256,13 +297,13 @@ export default function FamilySetup() {
               {children.map((child) => (
                 <button className="family-row family-row-button" key={child.id} type="button" onClick={() => { setActiveDestination("children"); setSelectedChild(child); }} aria-label={`Gesundheitsansicht für ${child.first_name} öffnen`}>
                   <span className="action-icon"><UserRound size={19} /></span>
-                  <span><strong>{child.first_name} {child.last_name ?? ""}</strong><small>{child.date_of_birth ? new Date(child.date_of_birth + "T12:00:00").toLocaleDateString("de-DE") : "Geburtsdatum nicht hinterlegt"}</small></span>
+                  <span className="dashboard-child-copy"><strong>{child.first_name} {child.last_name ?? ""}</strong><small>{child.date_of_birth ? new Date(child.date_of_birth + "T12:00:00").toLocaleDateString("de-DE") : "Geburtsdatum nicht hinterlegt"}</small><small>{healthByChild[child.id]?.illness ? `Aktuell: ${healthByChild[child.id].illness!.title}` : "Keine aktive Erkrankung"} · {healthByChild[child.id]?.reading ? `${Number(healthByChild[child.id]!.reading!.value_celsius).toFixed(1)} °C · ${dashboardDate(healthByChild[child.id]!.reading!.measured_at)}` : "Noch keine Temperaturmessung"}</small>{healthByChild[child.id]?.administrations.map((latest) => { const hours = Number(localStorage.getItem(`health-minimum-hours-${child.id}`)) || 6; const remaining = Math.max(0, new Date(latest.administered_at).getTime() + hours * 3_600_000 - dashboardNow); return <small key={`${latest.medication_id}-${latest.administered_at}`}>{healthByChild[child.id]!.medicationNames[latest.medication_id] ?? "Medikament"}: {dashboardDate(latest.administered_at)} · {remainingLabel(remaining)}</small>; })}</span>
                   <span className="action-arrow" aria-hidden="true">›</span>
                 </button>
               ))}
             </div>
           )}
-          {children.length > 0 && <div className="dashboard-overview"><div className="section-heading"><div><p className="eyebrow">HEUTE</p><h2>Gesundheit im Blick</h2></div><span className="status-dot" /></div><p className="dashboard-hint">Wähle ein Profil, um letzte Messwerte, Medikamentengaben und Timer zu sehen.</p><div className="dashboard-actions"><button type="button" onClick={() => navigate("fever")}><Thermometer size={17}/><span>Messen</span></button><button type="button" onClick={() => navigate("medications")}><Pill size={17}/><span>Medikamente</span></button><button type="button" onClick={() => navigate("reports")}><FileText size={17}/><span>PDF-Bericht</span></button></div></div>}
+          {children.length > 0 && <div className="dashboard-overview"><div className="section-heading"><div><p className="eyebrow">HEUTE</p><h2>Gesundheit im Blick</h2></div><span className="status-dot" /></div><p className="dashboard-hint">Letzte Messwerte, aktive Erkrankungen, dokumentierte Gaben und laufende Timer pro Kind.</p><div className="dashboard-actions"><button type="button" onClick={() => navigate("fever")}><Thermometer size={17}/><span>Messen</span></button><button type="button" onClick={() => navigate("medications")}><Pill size={17}/><span>Medikamente</span></button><button type="button" onClick={() => navigate("symptoms")}><ClipboardList size={17}/><span>Symptome</span></button><button type="button" onClick={() => navigate("reports")}><FileText size={17}/><span>Berichte</span></button></div></div>}
           <form className="family-form child-form" onSubmit={handleCreateChild}>
             <p className="eyebrow">KIND HINZUFÜGEN</p>
             <label htmlFor="child-first-name">Vorname</label>

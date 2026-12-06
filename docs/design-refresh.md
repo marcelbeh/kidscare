@@ -3,7 +3,13 @@
 - Reworked the shared app styling around navy `#111827`, card `#202B40`, warm white `#F5F3F0`, coral `#FF817D`, violet `#8B80D9`, and blue `#6498D5`.
 - Added a family dashboard overview with child profiles and quick links to measurement, medication, and PDF report views. Health details continue to come from each child's existing records.
 - Updated the temperature plot with a filled curve, 12/24 reading filters, labeled measurements, time labels, and colored medication markers.
+- The dashboard now shows each child's active illness, latest temperature, recent medication entries, and remaining timer time, with shortcuts to measurement, medication, symptom, and report views.
+- Illness symptom checklists support custom items and notes. Temperature readings, administrations, symptoms, notes, and illness episodes have scoped edit and confirmed soft-delete actions; reports include illness symptoms and notes.
 - Kept existing Supabase queries, authentication, RLS, and schema untouched.
+
+## Data safety
+
+The deployed schema already contains symptom and care-note tables, scoped family keys, RLS, and soft-delete columns. This implementation uses those existing structures and does not add a migration. Deleting an illness detaches its linked entries, preserving them in the child's history while removing them from that illness report.
 
 ## Verification
 

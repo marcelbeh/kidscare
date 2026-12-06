@@ -247,3 +247,20 @@ body { background:#111827; color:#F5F3F0; }
 .auth-message { color:#FF9995; }
 button:focus-visible { outline-color:#6498D5 !important; }
 @media (min-width:760px) { .bottom-navigation { border:1px solid #334158; background:#202B40f2; } }
+.dashboard-child-copy { min-width:0; }
+.dashboard-child-copy small { line-height:1.45; }
+.dashboard-actions { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.dashboard-actions button { min-height:66px; flex-direction:row; }
+.symptom-entry-panel { display:grid; gap:9px; margin-top:18px; padding:16px; border:1px solid #334158; border-radius:16px; background:#182338; }
+.symptom-choices { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; margin:9px 0; }
+.symptom-choices label { display:flex; min-height:42px; align-items:center; gap:9px; padding:8px 10px; border:1px solid #394860; border-radius:11px; color:#E8EAF0; background:#202B40; font-size:12px; cursor:pointer; }
+.symptom-choices input { width:18px; height:18px; min-height:18px; margin:0; accent-color:#FF817D; }
+.health-form textarea,.symptom-entry-panel textarea { width:100%; min-height:88px; padding:12px; border:1px solid #43516a; border-radius:12px; color:#F5F3F0; background:#182338; font:inherit; font-size:13px; resize:vertical; color-scheme:dark; }
+.health-form textarea:focus,.symptom-entry-panel textarea:focus { border-color:#6498D5; outline:0; box-shadow:0 0 0 3px #6498D533; }
+.danger-button { display:inline-flex; min-height:40px; align-items:center; gap:6px; padding:8px 11px; border:1px solid #684a50; border-radius:12px; color:#FFB4B0; background:#38282f; font-size:11px; font-weight:700; cursor:pointer; }
+.row-actions { display:flex; flex:0 0 auto; gap:5px; }
+.row-actions button { display:grid; width:34px; height:34px; place-items:center; border:1px solid #394860; border-radius:10px; color:#BAC6D8; background:#202B40; cursor:pointer; }
+.row-actions .danger-action { color:#FF9995; border-color:#684a50; }
+.note-row small { max-width:330px; overflow-wrap:anywhere; }
+.symptom-entry-panel .primary-button { justify-content:center; }
+@media (max-width:380px) { .symptom-choices { grid-template-columns:1fr; } .measurement-row { align-items:flex-start; flex-wrap:wrap; } }
