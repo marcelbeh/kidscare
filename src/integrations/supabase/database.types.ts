@@ -517,7 +517,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      create_family_with_owner: {
+        Args: { family_name: string }
+        Returns: string
+      }
     }
     Enums: {
       [_ in never]: never
