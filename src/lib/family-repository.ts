@@ -1,12 +1,11 @@
+import type { Tables } from "../integrations/supabase/database.types";
+import { localDb } from "./local-db";
 import { supabase } from "./supabase";
 
-export interface FamilySummary {
-  id: string;
-  name: string;
-  created_by: string;
-  created_at: string;
-  updated_at: string;
-}
+export type FamilySummary = Pick<
+  Tables<"families">,
+  "id" | "name" | "created_by" | "created_at" | "updated_at"
+>;
 
 /**
  * Creates the family and its owner membership in one database transaction.
@@ -35,19 +34,16 @@ export async function createFamily(name: string): Promise<string> {
 }
 
 export async function listMyFamilies(): Promise<FamilySummary[]> {
-  const client = supabase;
-  if (!client) {
-    throw new Error("Supabase ist noch nicht konfiguriert.");
-  }
+  const localRows = await localDb.families.toArray();
+  if (!supabase || !navigator.onLine) return localRows;
 
-  const { data, error } = await client
+  const { data, error } = await supabase
     .from("families")
     .select("id,name,created_by,created_at,updated_at")
     .order("created_at", { ascending: true });
 
-  if (error) {
-    throw new Error("Die Familienübersicht konnte nicht geladen werden.");
-  }
+  if (error || !data) return localRows;
 
-  return data ?? [];
+  await localDb.families.bulkPut(data);
+  return data;
 }
