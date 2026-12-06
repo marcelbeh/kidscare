@@ -58,6 +58,10 @@ select throws_ok(
 
 -- Force the second insert to fail. The RPC statement must roll back its first insert.
 reset role;
+select set_config('test.family_id', (
+  select id::text from public.families
+  where name = 'pgTAP family 00000000-0000-4000-8000-000000000001'
+), true);
 create function private.test_reject_owner_insert()
 returns trigger
 language plpgsql
@@ -94,18 +98,19 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000002', true);
 select throws_ok(
   $$insert into public.family_members(family_id, user_id, role)
-    select id, auth.uid(), 'owner' from public.families
-    where name = 'pgTAP family 00000000-0000-4000-8000-000000000001'$$,
+    values (current_setting('test.family_id')::uuid, auth.uid(), 'owner')$$,
   '42501',
   null,
   'another user cannot take over a family'
 );
+update public.families set name = 'Hijacked'
+where id = current_setting('test.family_id')::uuid;
+reset role;
 select is(
-  (with changed as (
-    update public.families f set name = 'Hijacked'
-    where f.name = 'pgTAP family 00000000-0000-4000-8000-000000000001' returning f.id
-  ) select count(*)::integer from changed),
-  0,
+  (select count(*)::integer from public.families
+    where id = current_setting('test.family_id')::uuid
+      and name = 'pgTAP family 00000000-0000-4000-8000-000000000001'),
+  1,
   'ordinary user cannot modify a foreign family'
 );
 
