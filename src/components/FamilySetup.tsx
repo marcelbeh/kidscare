@@ -116,7 +116,7 @@ export default function FamilySetup() {
       setNotice(result.synced
         ? "Profil gespeichert."
         : "Profil lokal gespeichert. Synchronisierung steht noch aus.");
-      setPendingCount(await localDb.syncQueue.count());
+      setPendingCount(await countPendingForCurrentUser());
     } catch {
       setError("Das Kinderprofil konnte nicht gespeichert werden. Bitte Eingaben prüfen und erneut versuchen.");
     } finally {
