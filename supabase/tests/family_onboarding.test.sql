@@ -11,7 +11,7 @@ insert into auth.users (
   ('00000000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'owner-test@example.invalid', '', now(), '{"provider":"email","providers":["email"]}', '{}', now(), now(), false, false),
   ('00000000-0000-4000-8000-000000000002', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'member-test@example.invalid', '', now(), '{"provider":"email","providers":["email"]}', '{}', now(), now(), false, false);
 
-select plan(11);
+select plan(14);
 
 -- Authenticated RPC with no identity is rejected.
 set local role authenticated;
@@ -42,6 +42,24 @@ select ok(
 select ok(
   exists(select 1 from public.families where name = 'pgTAP family 00000000-0000-4000-8000-000000000001'),
   'owner can read the newly created family'
+);
+select lives_ok(
+  $$insert into public.families(name, created_by)
+    values ('pgTAP direct family 00000000-0000-4000-8000-000000000001', auth.uid())$$,
+  'direct authenticated family insert still succeeds under its RLS policy'
+);
+select is(
+  (select fm.role from public.family_members fm join public.families f on f.id = fm.family_id
+    where f.name = 'pgTAP direct family 00000000-0000-4000-8000-000000000001'),
+  'owner',
+  'every permitted family insert receives an owner atomically'
+);
+select throws_ok(
+  $$insert into public.families(name, created_by)
+    values ('pgTAP foreign creator', '00000000-0000-4000-8000-000000000002')$$,
+  '42501',
+  null,
+  'authenticated user cannot create a family for another user'
 );
 select throws_ok(
   $$select public.create_family_with_owner('   ')$$,
