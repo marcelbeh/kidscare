@@ -23,7 +23,7 @@ const formatDate = (value: string) => new Date(value).toLocaleString("de-DE", { 
 const formatTime = (value: string) => new Date(value).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
 const medicationNames = ["Paracetamol", "Ibuprofen"] as const;
 
-export default function HealthView({ child, onBack }: { child: Child; onBack: () => void }) {
+export default function HealthView({ child, onBack, destination }: { child: Child; onBack: () => void; destination: "home" | "children" | "fever" | "medications" | "reports" }) {
   const [readings, setReadings] = useState<Reading[]>([]);
   const [illnesses, setIllnesses] = useState<Illness[]>([]);
   const [medications, setMedications] = useState<Medication[]>([]);
@@ -45,6 +45,12 @@ export default function HealthView({ child, onBack }: { child: Child; onBack: ()
     return Number.isFinite(stored) && stored >= 1 && stored <= 24 ? stored : 6;
   });
   const [now, setNow] = useState(Date.now());
+
+  useEffect(() => {
+    const targetId = destination === "fever" ? "fever-section" : destination === "medications" ? "medications-section" : destination === "reports" ? "reports-section" : null;
+    if (targetId) window.setTimeout(() => document.getElementById(targetId)?.scrollIntoView({ behavior: "smooth", block: "start" }), 40);
+    else if (destination === "home") window.scrollTo({ top: 0, behavior: "smooth" });
+  }, [destination, child.id, loading]);
 
   const refresh = useCallback(async () => {
     if (!supabase) return;
@@ -174,7 +180,7 @@ export default function HealthView({ child, onBack }: { child: Child; onBack: ()
     </section>
     {error && <p className="auth-message" role="alert">{error}</p>}
     {loading ? <section className="children-card"><p className="intro">Gesundheitsdaten werden geladen …</p></section> : <>
-      <section className="children-card health-card">
+      <section className="children-card health-card" id="reports-section">
         <div className="section-heading"><div><p className="eyebrow">ERKRANKUNG</p><h2>{activeIllness ? activeIllness.title : "Keine aktive Erkrankung"}</h2></div><span className="action-icon"><Activity size={19} /></span></div>
         {activeIllness ? <div className="illness-active"><span>Seit {formatDate(activeIllness.started_at)}</span><button type="button" className="secondary-button" onClick={() => exportIllness(activeIllness)}><FileDown size={16} /> PDF exportieren</button><button type="button" className="secondary-button" disabled={busy} onClick={() => void endIllness(activeIllness)}>Erkrankung beenden</button></div> : <form className="family-form health-form" onSubmit={startIllness}>
           <label htmlFor="illness-title">Bezeichnung</label><input id="illness-title" value={illnessTitle} onChange={(event) => setIllnessTitle(event.target.value)} maxLength={120} placeholder="z. B. Erkältung" required />
@@ -183,7 +189,7 @@ export default function HealthView({ child, onBack }: { child: Child; onBack: ()
         </form>}
         {illnesses.filter((item) => item.ended_at).slice(0, 3).map((item) => <div className="illness-active past-illness" key={item.id}><span>{item.title} · {formatDate(item.started_at)} bis {formatDate(item.ended_at!)}</span><button type="button" className="secondary-button" onClick={() => exportIllness(item)}><FileDown size={16} /> PDF exportieren</button></div>)}
       </section>
-      <section className="children-card health-card">
+      <section className="children-card health-card" id="fever-section">
         <div className="section-heading"><div><p className="eyebrow">TEMPERATUR</p><h2>Messwerte</h2></div><span className="action-icon"><Thermometer size={19} /></span></div>
         <div className="temperature-stats"><div><small>Letzter Messwert</small><strong>{readings[0] ? `${Number(readings[0].value_celsius).toFixed(1)} °C` : "—"}</strong><small>{readings[0] ? formatDate(readings[0].measured_at) : "Noch kein Eintrag"}</small></div><div><small>Höchster Messwert</small><strong>{highest ? `${Number(highest.value_celsius).toFixed(1)} °C` : "—"}</strong><small>{highest ? formatDate(highest.measured_at) : "Noch kein Eintrag"}</small></div></div>
         {chartReadings.length > 0 && <div className="temperature-chart"><p className="eyebrow">VERLAUF · LETZTE {chartReadings.length}</p><div className="chart-scroll"><svg viewBox="0 0 100 100" role="img" aria-label="Temperaturverlauf mit Temperaturwerten, Uhrzeiten und Medikamenteneinnahmen"><line x1="5" y1="14" x2="95" y2="14"/><line x1="5" y1="82" x2="95" y2="82"/><polyline points={chartPoints}/>{chartReadings.map((row, index) => { const { x, y } = chartCoordinates[index]; const tickEvery = Math.max(1, Math.ceil(chartReadings.length / 5)); const showTime = index % tickEvery === 0 || index === chartReadings.length - 1; return <g key={row.id}><circle cx={x} cy={y} r="1.8"><title>{Number(row.value_celsius).toFixed(1)} °C · {formatDate(row.measured_at)}</title></circle><text className="chart-value" x={x} y={Math.max(9, y - 4)} textAnchor="middle">{Number(row.value_celsius).toFixed(1)}°</text>{showTime && <text className="chart-time" x={x} y="96" textAnchor="middle">{formatTime(row.measured_at)}</text>}</g>; })}{administrations.slice(0, 12).map((entry) => { const index = chartReadings.findIndex((reading) => new Date(reading.measured_at).getTime() >= new Date(entry.administered_at).getTime()); const x = index < 0 ? (new Date(entry.administered_at) < new Date(chartReadings[0].measured_at) ? 5 : 95) : chartCoordinates[index].x; return <g key={entry.id}><line className="medication-mark" x1={x} x2={x} y1="14" y2="82"/><text className="medication-mark-label" x={x} y="11" textAnchor="middle">{medications.find((med) => med.id === entry.medication_id)?.name === "Ibuprofen" ? "Ibu" : "Para"}</text></g>; })}</svg></div><p className="chart-caption">°C und Uhrzeit stehen an den Messpunkten. Medikamenteneinnahmen sind als gestrichelte Linien markiert.</p></div>}
@@ -195,7 +201,7 @@ export default function HealthView({ child, onBack }: { child: Child; onBack: ()
         </form>
         <div className="measurement-list"><p className="eyebrow">CHRONOLOGIE</p>{readings.length ? readings.map((row) => <article className="measurement-row" key={row.id}><div><strong>{Number(row.value_celsius).toFixed(1)} °C</strong><small>{formatDate(row.measured_at)}</small></div><span>{methods.find(([key]) => key === row.method)?.[1] ?? "Andere"}</span></article>) : <p className="intro">Noch keine Messwerte erfasst.</p>}</div>
       </section>
-      <section className="children-card health-card medication-card">
+      <section className="children-card health-card medication-card" id="medications-section">
         <div className="section-heading"><div><p className="eyebrow">MEDIKAMENTE</p><h2>Einnahmen dokumentieren</h2></div><span className="action-icon"><Pill size={19} /></span></div>
         <p className="medication-safety">Keine Dosierungsempfehlung. Einnahmeabstände und Höchstmengen bitte nach ärztlicher Vorgabe oder Packungsbeilage beachten.</p>
         <label className="interval-setting" htmlFor="minimum-hours">Mindestabstand für Countdown (Stunden)<input id="minimum-hours" type="number" min="1" max="24" step="1" value={minimumHours} onChange={(event) => setMinimumHours(Math.min(24, Math.max(1, Number(event.target.value) || 1)))} /></label>

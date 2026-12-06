@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { LogOut, Plus, Users, UserRound, RefreshCw } from "lucide-react";
+import { LogOut, Plus, Users, UserRound, RefreshCw, House, Thermometer, Pill, FileText } from "lucide-react";
 import type { Tables } from "../integrations/supabase/database.types";
 import { createFamily, listMyFamilies, type FamilySummary } from "../lib/family-repository";
 import { createChild, getSyncStatusForCurrentUser, listChildren, syncPendingChildren } from "../lib/child-repository";
@@ -8,6 +8,15 @@ import { supabase } from "../lib/supabase";
 import HealthView from "./HealthView";
 
 type ChildRecord = Tables<"children">;
+type Destination = "home" | "children" | "fever" | "medications" | "reports";
+
+const navigation: { id: Destination; label: string; Icon: typeof House }[] = [
+  { id: "home", label: "Zuhause", Icon: House },
+  { id: "children", label: "Kinder", Icon: Users },
+  { id: "fever", label: "Fieber", Icon: Thermometer },
+  { id: "medications", label: "Medikamente", Icon: Pill },
+  { id: "reports", label: "Berichte", Icon: FileText },
+];
 
 export default function FamilySetup() {
   const [families, setFamilies] = useState<FamilySummary[]>([]);
@@ -25,6 +34,30 @@ export default function FamilySetup() {
   const [syncStatus, setSyncStatus] = useState<SyncStatusSummary>({ pending: 0, failed: 0, conflicts: 0 });
   const [online, setOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine);
   const [selectedChild, setSelectedChild] = useState<ChildRecord | null>(null);
+  const [activeDestination, setActiveDestination] = useState<Destination>("home");
+
+  function navigate(destination: Destination) {
+    setError("");
+    setActiveDestination(destination);
+    if (destination === "home") {
+      setSelectedChild(null);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    if (destination === "children") {
+      setSelectedChild(null);
+      window.setTimeout(() => document.getElementById("children-section")?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
+      return;
+    }
+    if (!selectedChild) {
+      if (children.length) setSelectedChild(children[0]);
+      else {
+        setActiveDestination("children");
+        setError("Lege zuerst ein Kinderprofil an, um Fieber, Medikamente und Berichte zu nutzen.");
+        window.setTimeout(() => document.getElementById("children-section")?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
+      }
+    }
+  }
 
   async function refreshFamilies() {
     setLoading(true);
@@ -157,9 +190,9 @@ export default function FamilySetup() {
   return (
     <main className="app-shell">
       <header className="topbar">
-        <a className="brand" href="/" aria-label="KidsCare Startseite">
-          <span className="brand-mark"><Users size={19} /></span>
-          <span>KidsCare</span>
+        <a className="brand" href="/" aria-label="FEVERLY Startseite">
+          <span className="brand-mark"><span className="brand-heart">♥</span></span>
+          <span>FEVERLY</span>
         </a>
         <button className="signout-button" onClick={handleSignOut}>
           <LogOut size={15} /> Abmelden
@@ -167,10 +200,10 @@ export default function FamilySetup() {
       </header>
 
       {selectedChild ? (
-        <HealthView child={selectedChild} onBack={() => setSelectedChild(null)} />
+        <HealthView child={selectedChild} onBack={() => { setSelectedChild(null); setActiveDestination("children"); }} destination={activeDestination} />
       ) : <section className="welcome">
-        <p className="eyebrow">FAMILIENBEREICH</p>
-        <h1>Gesundheit im Blick.</h1>
+        <p className="eyebrow">FIEBER IM BLICK.</p>
+        <h1>Für euch da,<br/>wenn’s drauf ankommt.</h1>
         <p className="intro">Wähle ein Kinderprofil, um Gesundheitsdaten einzusehen und zu erfassen.</p>
       </section>}
 
@@ -179,7 +212,7 @@ export default function FamilySetup() {
       {selectedChild ? null : loading ? (
         <section className="children-card"><p className="intro">Familien werden geladen …</p></section>
       ) : families.length === 0 ? (
-        <section className="children-card">
+        <section className="children-card" id="children-section">
           <div className="empty-state">
             <div className="empty-icon"><Users size={23} /></div>
             <strong>Noch kein Familienbereich</strong>
@@ -194,7 +227,7 @@ export default function FamilySetup() {
           </form>
         </section>
       ) : (
-        <section className="children-card">
+        <section className="children-card" id="children-section">
           <div className="section-heading">
             <div><p className="eyebrow">DEINE FAMILIE</p><h2>Familienbereich</h2></div>
             <span className="privacy-pill"><Users size={13} /> {families.length} {families.length === 1 ? "Familie" : "Familien"}</span>
@@ -221,7 +254,7 @@ export default function FamilySetup() {
           ) : (
             <div className="family-list">
               {children.map((child) => (
-                <button className="family-row family-row-button" key={child.id} type="button" onClick={() => setSelectedChild(child)} aria-label={`Gesundheitsansicht für ${child.first_name} öffnen`}>
+                <button className="family-row family-row-button" key={child.id} type="button" onClick={() => { setActiveDestination("children"); setSelectedChild(child); }} aria-label={`Gesundheitsansicht für ${child.first_name} öffnen`}>
                   <span className="action-icon"><UserRound size={19} /></span>
                   <span><strong>{child.first_name} {child.last_name ?? ""}</strong><small>{child.date_of_birth ? new Date(child.date_of_birth + "T12:00:00").toLocaleDateString("de-DE") : "Geburtsdatum nicht hinterlegt"}</small></span>
                   <span className="action-arrow" aria-hidden="true">›</span>
@@ -252,6 +285,14 @@ export default function FamilySetup() {
       )}
       {error && <p className="auth-message" role="alert">{error}</p>}
       <p className="bottom-note">Deine Einträge. Deine Familie. Deine Kontrolle.</p>
+      <nav className="bottom-navigation" aria-label="Hauptnavigation">
+        {navigation.map(({ id, label, Icon }) => (
+          <button key={id} type="button" className={`bottom-nav-item${activeDestination === id ? " active" : ""}`} aria-current={activeDestination === id ? "page" : undefined} onClick={() => navigate(id)}>
+            <span className="bottom-nav-icon"><Icon size={20} strokeWidth={activeDestination === id ? 2.4 : 1.8} /></span>
+            <span>{label}</span>
+          </button>
+        ))}
+      </nav>
     </main>
   );
 }

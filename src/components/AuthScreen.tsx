@@ -31,14 +31,14 @@ export default function AuthScreen() {
     <main className="auth-shell">
       <div className="auth-brand">
         <span className="brand-mark"><HeartPulse size={20} /></span>
-        <span>KidsCare</span>
+        <span>FEVERLY</span>
       </div>
       <section className="auth-card">
         <div className="auth-icon"><ShieldCheck size={22} /></div>
         <p className="eyebrow">GESCHÜTZTER FAMILIENBEREICH</p>
         <h1>Willkommen zurück.</h1>
         <p className="auth-intro">
-          Melde dich mit dem KidsCare-Konto an, um den geschützten Familienbereich zu öffnen.
+          Melde dich an, um euren geschützten Familienbereich zu öffnen.
         </p>
         <form className="auth-form" onSubmit={handleSubmit}>
           <label htmlFor="auth-email">E-Mail-Adresse</label>

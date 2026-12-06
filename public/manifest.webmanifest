@@ -1,0 +1,12 @@
+{
+  "name": "FEVERLY – Fieber im Blick.",
+  "short_name": "FEVERLY",
+  "lang": "de",
+  "start_url": "/kidscare/",
+  "display": "standalone",
+  "background_color": "#F3F5F0",
+  "theme_color": "#F3F5F0",
+  "icons": [
+    { "src": "feverly-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

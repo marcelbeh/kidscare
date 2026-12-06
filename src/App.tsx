@@ -42,7 +42,7 @@ export default function App() {
   if (!isSupabaseConfigured) {
     return (
       <main className="auth-shell">
-        <div className="auth-brand"><span className="brand-mark">K</span><span>KidsCare</span></div>
+        <div className="auth-brand"><span className="brand-mark">♥</span><span>FEVERLY</span></div>
         <section className="auth-card">
           <p className="eyebrow">KONFIGURATION</p>
           <h1>Supabase verbinden.</h1>
@@ -56,11 +56,11 @@ export default function App() {
   }
 
   if (loading) {
-    return <main className="auth-shell"><p className="intro">KidsCare wird geladen …</p></main>;
+    return <main className="auth-shell"><p className="intro">FEVERLY wird geladen …</p></main>;
   }
 
   if (localDataError) {
-    return <main className="auth-shell"><section className="auth-card"><h1>Lokale Daten geschützt halten.</h1><p>KidsCare konnte den lokalen Datenspeicher nicht sicher vorbereiten. Bitte lade die App erneut, bevor du fortfährst.</p></section></main>;
+    return <main className="auth-shell"><section className="auth-card"><h1>Lokale Daten geschützt halten.</h1><p>FEVERLY konnte den lokalen Datenspeicher nicht sicher vorbereiten. Bitte lade die App erneut, bevor du fortfährst.</p></section></main>;
   }
 
   return session ? <FamilySetup /> : <AuthScreen />;
