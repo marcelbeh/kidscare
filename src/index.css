@@ -47,3 +47,26 @@ h2 { font-size: 20px; }
 .coming-soon { margin: 11px 2px 0; color: #9a9d95; font-size: 10px; }
 .bottom-note { display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: 29px; color: #9a9d95; font-size: 10px; }
 @media (min-width: 700px) { .app-shell { padding-top: 28px; } .welcome { padding-top: 54px; } }
+
+.auth-shell { width: min(100% - 36px, 460px); min-height: 100vh; margin: 0 auto; padding: 28px 0 34px; display: flex; flex-direction: column; justify-content: center; }
+.auth-brand { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 24px; color: #292b2a; font-size: 21px; font-weight: 800; letter-spacing: -.7px; }
+.auth-card { padding: 28px; border: 1px solid #ebe9e1; border-radius: 24px; background: #fffefa; box-shadow: 0 8px 26px #373b3210; }
+.auth-icon { display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: 21px; border-radius: 16px; color: #617d70; background: #edf2eb; }
+.auth-card h1 { font-size: 30px; }
+.auth-intro { margin: 11px 0 0; color: #777d77; font-size: 13px; line-height: 1.6; }
+.auth-form, .family-form { display: grid; gap: 9px; margin-top: 24px; }
+.auth-form label, .family-form label { margin-top: 7px; color: #555d56; font-size: 12px; font-weight: 700; }
+.auth-form input, .family-form input { width: 100%; min-height: 45px; padding: 0 13px; border: 1px solid #e3e3da; border-radius: 12px; outline: none; color: #292b2a; background: #fff; font: inherit; font-size: 14px; }
+.auth-form input:focus, .family-form input:focus { border-color: #789183; box-shadow: 0 0 0 3px #78918320; }
+.auth-submit { width: 100%; justify-content: center; margin-top: 10px; cursor: pointer; }
+.primary-button:disabled { cursor: wait; opacity: .65; }
+.text-button { display: block; margin: 18px auto 0; padding: 7px; border: 0; color: #617d70; background: transparent; font-size: 12px; font-weight: 700; cursor: pointer; }
+.auth-message { margin: 5px 0 0; color: #a34e43; font-size: 12px; line-height: 1.5; }
+.auth-footnote { display: flex; justify-content: center; align-items: center; gap: 6px; margin-top: 18px; color: #9a9d95; font-size: 10px; }
+.signout-button { display: inline-flex; align-items: center; gap: 6px; padding: 8px 10px; border: 1px solid #e5e4dc; border-radius: 11px; color: #68756c; background: #fffefa; font-size: 11px; font-weight: 700; cursor: pointer; }
+.family-list { display: grid; gap: 9px; margin-top: 18px; }
+.family-row { display: flex; align-items: center; gap: 12px; padding: 13px; border: 1px solid #ebe9e1; border-radius: 15px; background: #fff; }
+.family-row > span:last-child { display: grid; gap: 4px; }
+.family-row strong { font-size: 13px; }
+.family-row small { color: #8a8e86; font-size: 11px; }
+.family-form .primary-button { justify-content: center; cursor: pointer; }
