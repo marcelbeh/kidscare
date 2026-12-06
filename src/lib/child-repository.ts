@@ -73,14 +73,16 @@ export async function createChild(input: ChildInput): Promise<{
     deleted_at: null,
   };
 
-  await localDb.children.put(child);
-  await queueSyncOperation({
-    id: crypto.randomUUID(),
-    userId,
-    table: "children",
-    recordId: child.id,
-    operation: "upsert",
-    payload: child as unknown as Record<string, unknown>,
+  await localDb.transaction("rw", localDb.children, localDb.syncQueue, async () => {
+    await localDb.children.put(child);
+    await queueSyncOperation({
+      id: crypto.randomUUID(),
+      userId,
+      table: "children",
+      recordId: child.id,
+      operation: "upsert",
+      payload: child as unknown as Record<string, unknown>,
+    });
   });
 
   await syncPendingChildren();
