@@ -18,7 +18,9 @@
 - [ ] Verify TypeScript, tests and production build in a runnable workspace
 
 ## P3 — Family and child profiles
-- [ ] Authentication and family onboarding
+- [x] Email authentication UI and session handling
+- [x] Atomic family creation with owner membership
+- [ ] Family invitations and member management
 - [ ] Child profile CRUD and weight history
 - [ ] Secure invitations with server-side authorization
 
