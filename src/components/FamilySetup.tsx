@@ -5,6 +5,7 @@ import { createFamily, listMyFamilies, type FamilySummary } from "../lib/family-
 import { createChild, getSyncStatusForCurrentUser, listChildren, syncPendingChildren } from "../lib/child-repository";
 import type { SyncStatusSummary } from "../domain/sync-status";
 import { supabase } from "../lib/supabase";
+import HealthView from "./HealthView";
 
 type ChildRecord = Tables<"children">;
 
@@ -23,6 +24,7 @@ export default function FamilySetup() {
   const [notice, setNotice] = useState("");
   const [syncStatus, setSyncStatus] = useState<SyncStatusSummary>({ pending: 0, failed: 0, conflicts: 0 });
   const [online, setOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine);
+  const [selectedChild, setSelectedChild] = useState<ChildRecord | null>(null);
 
   async function refreshFamilies() {
     setLoading(true);
@@ -164,15 +166,17 @@ export default function FamilySetup() {
         </button>
       </header>
 
-      <section className="welcome">
+      {selectedChild ? (
+        <HealthView child={selectedChild} onBack={() => setSelectedChild(null)} />
+      ) : <section className="welcome">
         <p className="eyebrow">FAMILIENBEREICH</p>
         <h1>Gesundheit im Blick.</h1>
-        <p className="intro">Lege eure Familienprofile an. Gesundheitsdokumentation folgt darauf.</p>
-      </section>
+        <p className="intro">Wähle ein Kinderprofil, um Gesundheitsdaten einzusehen und zu erfassen.</p>
+      </section>}
 
-      {!online && <p className="sync-note" role="status">Keine Internetverbindung. Gespeicherte Kinderprofile bleiben auf diesem Gerät verfügbar.</p>}
+      {!online && !selectedChild && <p className="sync-note" role="status">Keine Internetverbindung. Gespeicherte Kinderprofile bleiben auf diesem Gerät verfügbar.</p>}
 
-      {loading ? (
+      {selectedChild ? null : loading ? (
         <section className="children-card"><p className="intro">Familien werden geladen …</p></section>
       ) : families.length === 0 ? (
         <section className="children-card">
@@ -217,10 +221,11 @@ export default function FamilySetup() {
           ) : (
             <div className="family-list">
               {children.map((child) => (
-                <article className="family-row" key={child.id}>
+                <button className="family-row family-row-button" key={child.id} type="button" onClick={() => setSelectedChild(child)} aria-label={`Gesundheitsansicht für ${child.first_name} öffnen`}>
                   <span className="action-icon"><UserRound size={19} /></span>
                   <span><strong>{child.first_name} {child.last_name ?? ""}</strong><small>{child.date_of_birth ? new Date(child.date_of_birth + "T12:00:00").toLocaleDateString("de-DE") : "Geburtsdatum nicht hinterlegt"}</small></span>
-                </article>
+                  <span className="action-arrow" aria-hidden="true">›</span>
+                </button>
               ))}
             </div>
           )}
