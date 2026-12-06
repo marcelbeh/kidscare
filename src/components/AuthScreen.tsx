@@ -15,18 +15,25 @@ export default function AuthScreen() {
     setBusy(true);
     setMessage("");
 
-    const result = mode === "signin"
-      ? await supabase.auth.signInWithPassword({ email: email.trim(), password })
-      : await supabase.auth.signUp({ email: email.trim(), password });
+    try {
+      const result = mode === "signin"
+        ? await supabase.auth.signInWithPassword({ email: email.trim(), password })
+        : await supabase.auth.signUp({ email: email.trim(), password });
 
-    setBusy(false);
-    if (result.error) {
-      setMessage("Anmeldung nicht möglich. Bitte Zugangsdaten prüfen und erneut versuchen.");
-      return;
-    }
+      if (result.error) {
+        setMessage(result.error.code === "signup_disabled"
+          ? "Die Registrierung ist für dieses Supabase-Projekt derzeit deaktiviert."
+          : "Anmeldung nicht möglich. Bitte Zugangsdaten prüfen und erneut versuchen.");
+        return;
+      }
 
-    if (mode === "signup" && !result.data.session) {
-      setMessage("Bitte bestätige deine E-Mail-Adresse über den zugesandten Link.");
+      if (mode === "signup" && !result.data.session) {
+        setMessage("Bitte bestätige deine E-Mail-Adresse über den zugesandten Link.");
+      }
+    } catch {
+      setMessage("Keine Verbindung möglich. Bitte prüfe deine Internetverbindung und versuche es erneut.");
+    } finally {
+      setBusy(false);
     }
   }
 

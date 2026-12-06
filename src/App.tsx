@@ -3,10 +3,12 @@ import type { Session } from "@supabase/supabase-js";
 import AuthScreen from "./components/AuthScreen";
 import FamilySetup from "./components/FamilySetup";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
+import { protectExistingLocalData } from "./lib/local-crypto";
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const [localDataError, setLocalDataError] = useState(false);
 
   useEffect(() => {
     if (!supabase) {
@@ -14,16 +16,27 @@ export default function App() {
       return;
     }
 
-    void supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      setLoading(false);
-    });
+    let active = true;
+    void Promise.all([supabase.auth.getSession(), protectExistingLocalData()])
+      .then(([{ data }]) => {
+        if (!active) return;
+        setSession(data.session);
+        setLoading(false);
+      })
+      .catch(() => {
+        if (!active) return;
+        setLocalDataError(true);
+        setLoading(false);
+      });
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession);
     });
 
-    return () => listener.subscription.unsubscribe();
+    return () => {
+      active = false;
+      listener.subscription.unsubscribe();
+    };
   }, []);
 
   if (!isSupabaseConfigured) {
@@ -44,6 +57,10 @@ export default function App() {
 
   if (loading) {
     return <main className="auth-shell"><p className="intro">KidsCare wird geladen …</p></main>;
+  }
+
+  if (localDataError) {
+    return <main className="auth-shell"><section className="auth-card"><h1>Lokale Daten geschützt halten.</h1><p>KidsCare konnte den lokalen Datenspeicher nicht sicher vorbereiten. Bitte lade die App erneut, bevor du fortfährst.</p></section></main>;
   }
 
   return session ? <FamilySetup /> : <AuthScreen />;

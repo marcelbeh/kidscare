@@ -1,7 +1,9 @@
 import type { Tables, TablesInsert } from "../integrations/supabase/database.types";
+import { isEncryptedPayload } from "../domain/encrypted-payload";
 import { childInputSchema, type ChildInput } from "../domain/models";
 import { summarizeSyncStatuses, type SyncStatusSummary } from "../domain/sync-status";
-import { localDb, queueSyncOperation } from "./local-db";
+import { localDb, type SyncOperation } from "./local-db";
+import { encryptLocalChild, protectLocalPayload, readLocalChild, revealLocalPayload } from "./local-crypto";
 import { supabase } from "./supabase";
 
 export type ChildRecord = Tables<"children">;
@@ -26,7 +28,8 @@ export async function listChildren(familyId: string): Promise<ChildRecord[]> {
     .and((child) => child.deleted_at === null)
     .toArray();
 
-  if (!supabase || !navigator.onLine) return localRows;
+  const cachedRows = await Promise.all(localRows.map(readLocalChild));
+  if (!supabase || !navigator.onLine) return cachedRows;
 
   const pending = await localDb.syncQueue.where("userId").equals(userId).toArray();
   const pendingIds = new Set(pending.filter((item) => item.table === "children").map((item) => item.recordId));
@@ -38,10 +41,11 @@ export async function listChildren(familyId: string): Promise<ChildRecord[]> {
     .is("deleted_at", null)
     .order("created_at", { ascending: true });
 
-  if (error || !data) return localRows;
+  if (error || !data) return cachedRows;
 
-  await localDb.children.bulkPut(data);
-  const localPending = localRows.filter((child) => pendingIds.has(child.id));
+  const remoteToCache = data.filter((child) => !pendingIds.has(child.id));
+  await localDb.children.bulkPut(await Promise.all(remoteToCache.map(encryptLocalChild)));
+  const localPending = cachedRows.filter((child) => pendingIds.has(child.id));
   const remoteRows = data.filter((child) => !pendingIds.has(child.id));
   return [...remoteRows, ...localPending].sort((a, b) => a.first_name.localeCompare(b.first_name));
 }
@@ -73,16 +77,23 @@ export async function createChild(input: ChildInput): Promise<{
     deleted_at: null,
   };
 
-  await localDb.transaction("rw", localDb.children, localDb.syncQueue, async () => {
-    await localDb.children.put(child);
-    await queueSyncOperation({
+  const encryptedChild = await encryptLocalChild(child);
+  const encryptedPayload = await protectLocalPayload(child);
+  const syncOperation: SyncOperation = {
       id: crypto.randomUUID(),
       userId,
       table: "children",
       recordId: child.id,
       operation: "upsert",
-      payload: child as unknown as Record<string, unknown>,
-    });
+      payload: encryptedPayload,
+      queuedAt: now,
+      status: "pending",
+      attempts: 0,
+  };
+
+  await localDb.transaction("rw", localDb.children, localDb.syncQueue, async () => {
+    await localDb.children.put(encryptedChild);
+    await localDb.syncQueue.put(syncOperation);
   });
 
   await syncPendingChildren();
@@ -106,7 +117,19 @@ export async function syncPendingChildren(): Promise<void> {
     .filter((operation) => operation.table === "children" && operation.status !== "conflict");
 
   for (const operation of pending) {
-    const payload = operation.payload as TablesInsert<"children">;
+    let payload: TablesInsert<"children">;
+    try {
+      payload = (isEncryptedPayload(operation.payload)
+        ? await revealLocalPayload<TablesInsert<"children">>(operation.payload)
+        : operation.payload) as TablesInsert<"children">;
+    } catch {
+      // Keep unrecoverable local data private and visible as a failed operation.
+      await localDb.syncQueue.update(operation.id, {
+        status: "failed",
+        attempts: operation.attempts + 1,
+      });
+      continue;
+    }
     let error: { code?: string } | null = null;
     try {
       const result = await supabase.from("children").insert(payload);

@@ -46,7 +46,15 @@ export async function listMyFamilies(): Promise<FamilySummary[]> {
     supabase.from("family_members").select("*").eq("user_id", userId),
   ]);
 
-  if (memberResult.data) await localDb.familyMembers.bulkPut(memberResult.data);
+  if (!memberResult.error && memberResult.data) {
+    const activeIds = new Set(memberResult.data.map((member) => member.id));
+    const cachedMemberships = await localDb.familyMembers.where("user_id").equals(userId).toArray();
+    const revokedIds = cachedMemberships.filter((member) => !activeIds.has(member.id)).map((member) => member.id);
+    await localDb.transaction("rw", localDb.familyMembers, async () => {
+      if (revokedIds.length) await localDb.familyMembers.bulkDelete(revokedIds);
+      if (memberResult.data.length) await localDb.familyMembers.bulkPut(memberResult.data);
+    });
+  }
   if (familyResult.error || !familyResult.data) {
     const memberships = await localDb.familyMembers.where("user_id").equals(userId).toArray();
     const cachedFamilies = await localDb.families.bulkGet(memberships.map((member) => member.family_id));
