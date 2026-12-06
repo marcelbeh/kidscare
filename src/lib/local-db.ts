@@ -1,5 +1,16 @@
 import Dexie, { type Table } from "dexie";
 import type { Tables } from "../integrations/supabase/database.types";
+import type { EncryptedPayload } from "../domain/encrypted-payload";
+
+export interface EncryptedChildRow {
+  id: string;
+  family_id: string;
+  updated_at: string;
+  deleted_at: string | null;
+  encrypted: EncryptedPayload;
+}
+
+export type LocalChildRow = Tables<"children"> | EncryptedChildRow;
 
 export type SyncTable =
   | "children"
@@ -17,7 +28,7 @@ export interface SyncOperation {
   table: SyncTable;
   recordId: string;
   operation: "upsert" | "delete";
-  payload: Record<string, unknown>;
+  payload: EncryptedPayload | Record<string, unknown>;
   queuedAt: string;
   status: "pending" | "conflict" | "failed";
   attempts: number;
@@ -26,7 +37,7 @@ export interface SyncOperation {
 class KidsCareDatabase extends Dexie {
   families!: Table<Tables<"families">, string>;
   familyMembers!: Table<Tables<"family_members">, string>;
-  children!: Table<Tables<"children">, string>;
+  children!: Table<LocalChildRow, string>;
   weightEntries!: Table<Tables<"weight_entries">, string>;
   illnessEpisodes!: Table<Tables<"illness_episodes">, string>;
   temperatureEntries!: Table<Tables<"temperature_entries">, string>;
@@ -35,6 +46,7 @@ class KidsCareDatabase extends Dexie {
   medicationAdministrations!: Table<Tables<"medication_administrations">, string>;
   careNotes!: Table<Tables<"care_notes">, string>;
   syncQueue!: Table<SyncOperation, string>;
+  cryptoKeys!: Table<{ id: "device"; key: CryptoKey }, string>;
 
   constructor() {
     super("kidscare-local");
@@ -53,6 +65,9 @@ class KidsCareDatabase extends Dexie {
     });
     this.version(2).stores({
       syncQueue: "id, table, recordId, status, queuedAt, userId",
+    });
+    this.version(3).stores({
+      cryptoKeys: "id",
     });
   }
 }

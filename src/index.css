@@ -79,3 +79,5 @@ h2 { font-size: 20px; }
 .family-chip.active { border-color: #9aafa1; color: #405c4d; background: #edf2eb; font-weight: 700; }
 .success-message { margin: 14px 0 0; color: #54745f; font-size: 12px; }
 .sync-note { display: flex; align-items: center; gap: 6px; margin: 12px 0 0; color: #8a7952; font-size: 11px; }
+.sync-warning { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 0; padding: 11px 13px; border: 1px solid #ead8c0; border-radius: 14px; background: #fff8ef; color: #775c3d; font-size: 12px; line-height: 1.5; }
+.sync-warning .text-button { padding: 0; color: #6f563b; font-size: 12px; }
