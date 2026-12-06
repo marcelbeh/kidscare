@@ -14,3 +14,8 @@ The deployed schema already contains symptom and care-note tables, scoped family
 ## Verification
 
 TypeScript project build (`tsc -b`) completed. Vite bundling could not run because macOS rejected the installed native Rollup binary due to a code-signing Team ID mismatch. The package manager also could not reach npm registry to repair dependencies. No deployment target or publishing credentials are configured in this workspace, so the change is prepared locally but not published.
+
+## Logo
+
+- Replaced the previous icon with a scalable SVG based on the provided FEVERLY reference: rounded navy-to-blue gradient, coral heart outline, and a dynamic ECG line. No thermometer or wordmark appears in the app icon.
+- Reused the SVG for the browser favicon, iOS home screen icon, and maskable PWA manifest icon. Updated browser and PWA chrome to the app's navy background.
