@@ -81,3 +81,169 @@ h2 { font-size: 20px; }
 .sync-note { display: flex; align-items: center; gap: 6px; margin: 12px 0 0; color: #8a7952; font-size: 11px; }
 .sync-warning { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 0; padding: 11px 13px; border: 1px solid #ead8c0; border-radius: 14px; background: #fff8ef; color: #775c3d; font-size: 12px; line-height: 1.5; }
 .sync-warning .text-button { padding: 0; color: #6f563b; font-size: 12px; }
+.family-row-button { width: 100%; text-align: left; cursor: pointer; }
+.family-row-button:hover { border-color: #b8c8bc; background: #fbfcf8; }
+.family-row-button:focus-visible, .back-button:focus-visible { outline: 3px solid #789183; outline-offset: 3px; }
+.health-welcome { padding-bottom: 22px; }
+.back-button { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 22px; padding: 7px 10px; border: 1px solid #e5e4dc; border-radius: 10px; color: #68756c; background: #fffefa; font-size: 11px; font-weight: 700; cursor: pointer; }
+.health-card { margin-bottom: 14px; }
+.illness-active { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 15px; color: #777d77; font-size: 12px; }
+.secondary-button { padding: 9px 11px; border: 1px solid #e5d6c9; border-radius: 10px; color: #875a4b; background: #fff8f2; font-size: 11px; font-weight: 700; cursor: pointer; }
+.past-illness { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid #eeece5; color: #858981; font-size: 11px; }
+.health-form { gap: 8px; margin-top: 17px; }
+.health-form input, .health-form select { width: 100%; min-height: 43px; padding: 0 12px; border: 1px solid #e3e3da; border-radius: 11px; outline: none; color: #292b2a; background: #fff; font: inherit; font-size: 13px; }
+.health-form input:focus, .health-form select:focus { border-color: #789183; box-shadow: 0 0 0 3px #78918320; }
+.health-form .primary-button { justify-content: center; cursor: pointer; }
+.temperature-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 17px; }
+.temperature-stats > div { display: grid; gap: 5px; padding: 13px; border: 1px solid #eeece5; border-radius: 14px; background: #fbfaf6; }
+.temperature-stats small { color: #858981; font-size: 10px; }
+.temperature-stats strong { color: #405c4d; font-size: 22px; letter-spacing: -.5px; }
+.temperature-chart { margin-top: 22px; padding: 14px 13px 10px; border: 1px solid #eeece5; border-radius: 15px; }
+.temperature-chart .eyebrow { margin-bottom: 10px; }
+.chart-scroll { overflow-x: auto; overflow-y: hidden; padding: 4px 2px 0; -webkit-overflow-scrolling: touch; }
+.temperature-chart svg { display: block; width: 100%; min-width: 430px; height: 170px; overflow: visible; }
+.temperature-chart line { stroke: #e6e8df; stroke-width: .7; }
+.temperature-chart polyline { fill: none; stroke: #6f8e7c; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.temperature-chart circle { fill: #fffefa; stroke: #6f8e7c; stroke-width: 1.3; }
+.temperature-chart .chart-value { fill: #405c4d; font-size: 4px; font-weight: 700; }
+.temperature-chart .chart-time { fill: #777d77; font-size: 3.2px; }
+.temperature-chart .medication-mark { stroke: #bd8067; stroke-width: .55; stroke-dasharray: 1.5 1.3; }
+.temperature-chart .medication-mark-label { fill: #9d634d; font-size: 3.5px; font-weight: 700; }
+.chart-caption, .medication-safety { color: #777d77; font-size: 11px; line-height: 1.55; }
+.medication-safety { padding: 11px 12px; border-radius: 11px; background: #fbf5ef; }
+.interval-setting { display: grid; grid-template-columns: 1fr 90px; align-items: center; gap: 12px; margin: 14px 0; color: #616861; font-size: 12px; }
+.interval-setting input, .amount-fields input, .amount-fields select { min-height: 40px; padding: 0 10px; border: 1px solid #e3e3da; border-radius: 10px; background: white; font: inherit; }
+.medication-countdowns { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.medication-countdowns > div { display: grid; gap: 6px; padding: 12px; border: 1px solid #eeece5; border-radius: 12px; background: #fbfaf6; }
+.medication-countdowns b { color: #405c4d; font-size: 13px; }
+.medication-countdowns small { color: #858981; font-size: 10px; }
+.medication-create, .amount-fields { display: flex; gap: 8px; }
+.amount-fields > * { min-width: 0; flex: 1; }
+.medication-create .secondary-button { flex: 1; }
+.measurement-list { margin-top: 23px; }
+.measurement-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 2px; border-bottom: 1px solid #efeee8; }
+.measurement-row > div { display: grid; gap: 4px; }
+.measurement-row strong { font-size: 13px; }
+.measurement-row small, .measurement-row > span { color: #858981; font-size: 11px; }
+@media (max-width: 420px) { .children-card { padding: 17px; } .temperature-stats strong { font-size: 19px; } .illness-active { align-items: flex-start; flex-direction: column; } .medication-countdowns { grid-template-columns: 1fr; } }
+
+/* FEVERLY visual identity */
+:root { color: #29352f; background: #f3f5f0; --sage: #789987; --sage-dark: #476354; --mint: #dce9e1; --peach: #f1b99c; --coral: #e7b8b8; --cloud: #f3f5f0; --ink: #29352f; --muted: #748078; --line: #e2e9e3; }
+body { background: radial-gradient(ellipse at 50% -18%, #e6efe9 0, #f3f5f0 54%); color: var(--ink); }
+.app-shell { width: min(100% - 32px, 600px); padding: max(18px, env(safe-area-inset-top)) 0 calc(96px + env(safe-area-inset-bottom)); }
+.topbar { position: sticky; top: 0; z-index: 4; margin: 0 -4px; padding: 8px 4px 12px; background: #f3f5f0eF; backdrop-filter: blur(16px); }
+.brand { gap: 10px; font-size: 18px; letter-spacing: 1.5px; }
+.brand-mark { width: 38px; height: 38px; border-radius: 14px; color: white; background: linear-gradient(145deg,#8cab98,#628270); box-shadow: 0 5px 12px #55735f30; }
+.brand-heart { font-size: 18px; line-height: 1; }
+.privacy-pill, .signout-button { border-color: #dfe8e1; background: #fbfcf9; }
+.welcome { padding: 35px 2px 23px; }
+.eyebrow { color: #83948a; letter-spacing: 1.35px; }
+h1,h2 { color: var(--ink); letter-spacing: -.8px; }
+.intro { color: #748078; line-height: 1.55; }
+.children-card, .auth-card { border-color: var(--line); border-radius: 25px; background: #fffefa; box-shadow: 0 12px 34px #4153480b, 0 2px 7px #41534808; }
+.children-card { padding: 22px; }
+.section-heading { gap: 12px; }
+.section-heading h2 { font-size: 19px; }
+.icon-button, .action-icon, .empty-icon, .auth-icon { border-radius: 15px; color: var(--sage-dark); background: var(--mint); }
+.empty-state { padding-top: 32px; }
+.empty-state span { color: var(--muted); line-height: 1.6; }
+.primary-button { min-height: 46px; border-radius: 15px; background: var(--sage-dark); box-shadow: 0 5px 12px #47635420; font-size: 13px; cursor: pointer; transition: transform .15s, background .15s; }
+.primary-button:hover { background: #3e594a; }
+.primary-button:active { transform: scale(.985); }
+.action-list { gap: 10px; }
+.action-row, .family-row { border-color: var(--line); border-radius: 17px; background: #fffefa; }
+.action-copy strong, .family-row strong { color: var(--ink); font-size: 14px; }
+.action-copy small, .family-row small { color: var(--muted); }
+.family-chip { border-color: var(--line); }
+.family-chip.active { border-color: #a9c6b4; color: #405d4c; background: var(--mint); }
+.auth-shell { width: min(100% - 34px, 460px); padding-top: max(26px, env(safe-area-inset-top)); }
+.auth-brand { font-size: 20px; letter-spacing: 1.4px; }
+.auth-card { padding: 29px; }
+.auth-form input, .family-form input, .health-form input, .health-form select { min-height: 48px; border-color: #dfe7e0; border-radius: 14px; background: #fff; }
+input:focus, select:focus { border-color: #8eae9a !important; box-shadow: 0 0 0 3px #a9c6b430 !important; }
+.text-button { color: var(--sage-dark); }
+.health-welcome { padding-top: 25px; }
+.back-button { min-height: 40px; border-color: var(--line); border-radius: 13px; background: #fffefa; }
+.health-card { margin-bottom: 15px; }
+.temperature-stats > div, .medication-countdowns > div { border-color: #e6ece6; border-radius: 16px; background: #f8faf7; }
+.temperature-stats strong { color: var(--sage-dark); font-size: 24px; font-variant-numeric: tabular-nums; }
+.temperature-chart { border-color: #e4ebe5; border-radius: 17px; background: #fbfcf9; }
+.temperature-chart polyline { stroke: #789987; stroke-width: 2.4; }
+.temperature-chart circle { fill: #fff; stroke: #789987; }
+.temperature-chart .chart-value { fill: #405c4d; font-size: 4.2px; }
+.temperature-chart .medication-mark { stroke: #db9778; }
+.temperature-chart .medication-mark-label { fill: #9c624a; }
+.medication-safety { border: 1px solid #f1dfd3; border-radius: 14px; background: #fff8f3; }
+.secondary-button { min-height: 40px; border-radius: 13px; }
+.measurement-row { min-height: 58px; border-color: #edf0eb; }
+.measurement-row strong { font-variant-numeric: tabular-nums; }
+.bottom-note { color: #829087; }
+.sync-warning { border-radius: 15px; }
+button:focus-visible { outline: 3px solid #a9c6b4 !important; outline-offset: 3px; }
+@media (max-width: 420px) { .children-card { padding: 18px; } .auth-card { padding: 24px; } .temperature-stats > div { padding: 11px; } }
+.app-shell { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
+.bottom-navigation { position: fixed; z-index: 20; right: 0; bottom: 0; left: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; padding: 9px max(10px, calc((100vw - 600px) / 2)) calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid #e3eae4; background: #fffefaed; box-shadow: 0 -7px 25px #344c3c0d; backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+.bottom-nav-item { display: flex; min-width: 0; min-height: 53px; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 3px 1px; border: 0; border-radius: 14px; color: #78847c; background: transparent; font-size: 9px; font-weight: 650; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.bottom-nav-item.active { color: #405f4d; background: #e6eee8; }
+.bottom-nav-icon { display: grid; place-items: center; width: 30px; height: 25px; }
+.bottom-nav-item:active { transform: scale(.96); }
+#children-section, #reports-section, #fever-section, #medications-section { scroll-margin-top: 76px; }
+@media (min-width: 760px) {
+  .bottom-navigation { left: 50%; right: auto; bottom: 20px; width: min(660px, calc(100vw - 48px)); padding: 8px; border: 1px solid #e3eae4; border-radius: 20px; transform: translateX(-50%); box-shadow: 0 12px 40px #344c3c17; }
+  .bottom-nav-item { min-height: 58px; flex-direction: row; gap: 8px; font-size: 12px; }
+  .bottom-nav-icon { width: 25px; }
+  .app-shell { padding-bottom: 125px; }
+}
+
+/* Understated Dark Premium */
+:root { color-scheme: dark; --navy:#111827; --card:#202B40; --coral:#FF817D; --violet:#8B80D9; --blue:#6498D5; --warm:#F5F3F0; --muted:#A3AEC0; --line:#334158; --sage:#6498D5; --sage-dark:#FF817D; --mint:#2B3A52; --cloud:#111827; --ink:#F5F3F0; }
+body { background:#111827; color:#F5F3F0; }
+.app-shell { width:min(100% - 32px, 620px); }
+.topbar { background:#111827eF; }
+.brand,.auth-brand,h1,h2,.action-copy strong,.family-row strong,.measurement-row strong { color:#F5F3F0; }
+.brand-mark { background:#FF817D; box-shadow:none; }
+.privacy-pill,.signout-button,.back-button { color:#C2CBD8; background:#202B40; border-color:#334158; }
+.welcome { padding-top:32px; }
+.eyebrow { color:#A3AEC0; }
+.intro,.auth-intro,.empty-state span,.action-copy small,.family-row small,.measurement-row small,.measurement-row>span,.temperature-stats small,.chart-caption,.medication-safety { color:#A3AEC0; }
+.children-card,.auth-card { color:#F5F3F0; background:#202B40; border-color:#334158; box-shadow:0 12px 34px #05091455; }
+.action-row,.family-row,.temperature-stats>div,.medication-countdowns>div,.temperature-chart { color:#F5F3F0; background:#182338; border-color:#334158; }
+.icon-button,.action-icon,.empty-icon,.auth-icon { color:#6498D5; background:#293a55; }
+.primary-button { color:#111827; background:#FF817D; box-shadow:none; }
+.primary-button:hover { background:#ff9995; }
+.secondary-button { color:#F5F3F0; background:#293a55; border-color:#435571; }
+.family-chip { color:#CBD3DF; background:#182338; border-color:#334158; }
+.family-chip.active,.bottom-nav-item.active { color:#F5F3F0; background:#334158; border-color:#6498D5; }
+.family-row-button:hover { background:#293a55; border-color:#6498D5; }
+.auth-form input,.family-form input,.health-form input,.health-form select,.interval-setting input,.amount-fields input,.amount-fields select { color:#F5F3F0; background:#182338; border-color:#43516a; color-scheme:dark; }
+.auth-form label,.family-form label { color:#CBD3DF; }
+.temperature-stats strong,.medication-countdowns b { color:#FF817D; }
+.temperature-chart .chart-area { fill:url(#feverFill); }
+.temperature-chart polyline { stroke:#FF817D; stroke-width:2.4; }
+.temperature-chart line { stroke:#3C4960; }
+.temperature-chart circle { fill:#202B40; stroke:#FF817D; }
+.temperature-chart .chart-value { fill:#F5F3F0; }
+.temperature-chart .chart-time { fill:#A3AEC0; }
+.temperature-chart .medication-mark { stroke:#8B80D9; stroke-width:.8; }
+.temperature-chart .medication-mark-label { fill:#B7AEFF; }
+.chart-head { display:flex; justify-content:space-between; align-items:center; }
+.chart-filters { display:flex; gap:4px; padding:3px; border-radius:10px; background:#111827; }
+.chart-filters button { min-width:38px; min-height:30px; border:0; border-radius:8px; color:#A3AEC0; background:transparent; font-size:11px; cursor:pointer; }
+.chart-filters button.selected { color:#F5F3F0; background:#334158; }
+.dashboard-overview { margin-top:23px; padding-top:20px; border-top:1px solid #334158; }
+.dashboard-hint { color:#A3AEC0; font-size:12px; line-height:1.55; }
+.status-dot { width:9px; height:9px; border-radius:50%; background:#6498D5; box-shadow:0 0 0 4px #6498D522; }
+.dashboard-actions { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:15px; }
+.dashboard-actions button { display:flex; min-height:70px; flex-direction:column; align-items:center; justify-content:center; gap:7px; border:1px solid #334158; border-radius:15px; color:#F5F3F0; background:#182338; font-size:11px; font-weight:650; cursor:pointer; }
+.dashboard-actions button:nth-child(1) svg { color:#FF817D; }
+.dashboard-actions button:nth-child(2) svg { color:#8B80D9; }
+.dashboard-actions button:nth-child(3) svg { color:#6498D5; }
+.bottom-navigation { border-color:#334158; background:#111827ed; box-shadow:0 -7px 25px #05091455; }
+.bottom-nav-item { color:#9CA9BC; }
+.bottom-nav-item.active { color:#F5F3F0; }
+.bottom-note { color:#7F8CA1; }
+.sync-warning,.medication-safety { color:#E3D8C6; background:#332e30; border-color:#60464a; }
+.success-message { color:#9fc7f1; }
+.auth-message { color:#FF9995; }
+button:focus-visible { outline-color:#6498D5 !important; }
+@media (min-width:760px) { .bottom-navigation { border:1px solid #334158; background:#202B40f2; } }
