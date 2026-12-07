@@ -4,7 +4,8 @@ import type { Tables } from "../integrations/supabase/database.types";
 import { supabase } from "../lib/supabase";
 import { buildHealthReportHtml } from "../lib/health-report";
 import { MEDICATION_MINIMUM_INTERVAL_MS } from "../domain/medication-timer";
-import { ChildAvatar, FamilyMascots, mascotForChild } from "./FoxAvatar";
+import { ChildAvatar, FamilyMascots } from "./FoxAvatar";
+import { childAvatarFor } from "../domain/child-avatar";
 import HealthReportView from "./HealthReportView";
 
 type Child = Tables<"children">;
@@ -334,7 +335,7 @@ export default function HealthView({ child, children, onSelectChild, onBack, des
     <section className="welcome health-welcome">
       <button className="back-button" onClick={onBack} type="button"><ArrowLeft size={16} /> Kinderprofile</button>
       <p className="eyebrow">{webReportIllness ? "KRANKHEITSBERICHT" : destination === "fever" ? "FIEBER & VERLAUF" : destination === "medications" ? "MEDIKAMENTE" : "BERICHTE"}</p><h1>{webReportIllness?.title ?? `${child.first_name} ${child.last_name ?? ""}`}</h1>
-      <div className="health-child-switcher" role="group" aria-label="Kind auswählen">{children.map((item) => <button key={item.id} type="button" className={item.id === child.id ? "active" : ""} onClick={() => onSelectChild(item)} aria-pressed={item.id === child.id}><ChildAvatar tone={mascotForChild(item.first_name)}/>{item.first_name}</button>)}</div>
+      <div className="health-child-switcher" role="group" aria-label="Kind auswählen">{children.map((item) => <button key={item.id} type="button" className={item.id === child.id ? "active" : ""} onClick={() => onSelectChild(item)} aria-pressed={item.id === child.id}><ChildAvatar tone={childAvatarFor(item)}/>{item.first_name}</button>)}</div>
     </section>
     {error && <p className="auth-message" role="alert">{error}</p>}
     {loading ? <section className="children-card"><p className="intro">Gesundheitsdaten werden geladen …</p></section> : webReportIllness ? <HealthReportView child={child} illness={webReportIllness} readings={readings} medications={medications} administrations={administrations} symptoms={symptoms} notes={careNotes} onBack={() => setWebReportIllnessId(null)} onDownload={() => exportIllness(webReportIllness)} /> : <>
