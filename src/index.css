@@ -538,3 +538,26 @@ body {
   min-height: 100dvh;
   background: #111827;
 }
+
+/* Child-specific animal selection. */
+.child-profile-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px; padding:10px; }
+.child-profile-open { display:flex; min-width:0; align-items:center; gap:11px; padding:0; border:0; color:inherit; background:transparent; text-align:left; cursor:pointer; }
+.child-profile-open .dashboard-child-copy { min-width:0; flex:1; }
+.avatar-edit-button { display:inline-flex; min-height:40px; align-items:center; justify-content:center; gap:6px; padding:7px 10px; border:1px solid #55465A; border-radius:12px; color:#FFE2D2; background:#33283D; font-size:12px; font-weight:700; cursor:pointer; }
+.profile-avatar-edit { grid-column:1 / -1; min-width:0; padding:10px 0 2px; border-top:1px solid #FFFFFF12; }
+.profile-avatar-edit .eyebrow { margin:2px 0 10px; }
+.child-avatar-picker { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:4px 0 2px; }
+.avatar-choice { display:grid; min-width:0; min-height:76px; align-content:center; justify-items:center; gap:3px; padding:6px 3px; border:1px solid #49445A; border-radius:14px; color:#E9E2E8; background:linear-gradient(145deg,#22273D,#2A263D); font-size:12px; font-weight:650; cursor:pointer; transition:border-color .15s,background .15s,transform .15s; }
+.avatar-choice svg { display:block; width:42px; height:42px; filter:drop-shadow(0 3px 4px #07091466); }
+.avatar-choice.active { border:2px solid #FF817D; color:#FFF5EE; background:linear-gradient(145deg,#48303D,#35283D); box-shadow:0 0 0 2px #FF817D20; }
+.avatar-choice:disabled { opacity:.55; cursor:not-allowed; }
+.avatar-choice:active:not(:disabled) { transform:scale(.97); }
+.avatar-picker-label { margin:12px 0 0; color:#E0D9E1; font-size:13px; font-weight:700; }
+.child-form .child-avatar-picker { margin-top:1px; }
+@media (max-width:380px) {
+  .child-profile-row { padding:8px; }
+  .avatar-edit-button { padding:6px 8px; font-size:11px; }
+  .avatar-choice { min-height:72px; }
+  .avatar-choice svg { width:38px; height:38px; }
+}
+
