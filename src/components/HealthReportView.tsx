@@ -2,7 +2,8 @@ import { ArrowLeft, Download, FileText } from "lucide-react";
 import { useMemo } from "react";
 import type { Tables } from "../integrations/supabase/database.types";
 import { getHealthReportData } from "../lib/health-report";
-import { ChildAvatar, mascotForChild } from "./FoxAvatar";
+import { ChildAvatar } from "./FoxAvatar";
+import { childAvatarFor } from "../domain/child-avatar";
 
 type Child = Tables<"children">;
 type Reading = Tables<"temperature_entries">;
@@ -40,7 +41,7 @@ export default function HealthReportView({ child, illness, readings, medications
   return <>
     <section className="children-card report-hero">
       <button type="button" className="back-button" onClick={onBack}><ArrowLeft size={17}/> Zurück zu Berichten</button>
-      <div className="report-title-row"><ChildAvatar className="report-child-avatar" tone={mascotForChild(child.first_name)}/><div><p className="eyebrow">KRANKHEITSBERICHT</p><h2>{illness.title}</h2><p className="report-subtitle">{child.first_name} {child.last_name ?? ""} · {dateTime(illness.started_at)}{illness.ended_at ? ` – ${dateTime(illness.ended_at)}` : " · läuft"}</p></div></div>
+      <div className="report-title-row"><ChildAvatar className="report-child-avatar" tone={childAvatarFor(child)}/><div><p className="eyebrow">KRANKHEITSBERICHT</p><h2>{illness.title}</h2><p className="report-subtitle">{child.first_name} {child.last_name ?? ""} · {dateTime(illness.started_at)}{illness.ended_at ? ` – ${dateTime(illness.ended_at)}` : " · läuft"}</p></div></div>
       <button type="button" className="primary-button report-download" onClick={onDownload}><Download size={18}/> PDF herunterladen</button>
     </section>
 
