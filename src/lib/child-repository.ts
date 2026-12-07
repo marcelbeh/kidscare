@@ -1,6 +1,7 @@
 import type { Tables, TablesInsert } from "../integrations/supabase/database.types";
 import { isEncryptedPayload } from "../domain/encrypted-payload";
 import { childInputSchema, type ChildInput } from "../domain/models";
+import { defaultChildAvatar, type ChildAvatarKey } from "../domain/child-avatar";
 import { summarizeSyncStatuses, type SyncStatusSummary } from "../domain/sync-status";
 import { localDb, type SyncOperation } from "./local-db";
 import { encryptLocalChild, protectLocalPayload, readLocalChild, revealLocalPayload } from "./local-crypto";
@@ -69,6 +70,7 @@ export async function createChild(input: ChildInput): Promise<{
     first_name: parsed.first_name,
     last_name: parsed.last_name ?? null,
     date_of_birth: parsed.date_of_birth ?? null,
+    avatar_key: parsed.avatar_key ?? defaultChildAvatar(parsed.first_name),
     profile_image_path: null,
     notes: parsed.notes ?? null,
     created_by: userId,
@@ -103,6 +105,19 @@ export async function createChild(input: ChildInput): Promise<{
     .and((operation) => operation.recordId === child.id)
     .first();
   return { child, synced: !pending, syncStatus: pending?.status };
+}
+
+export async function updateChildAvatar(child: ChildRecord, avatarKey: ChildAvatarKey): Promise<ChildRecord> {
+  if (!supabase || !navigator.onLine) throw new Error("Avatar können nur mit aktiver Internetverbindung gespeichert werden.");
+  const { data, error } = await supabase.from("children")
+    .update({ avatar_key: avatarKey })
+    .eq("id", child.id)
+    .eq("family_id", child.family_id)
+    .select("*")
+    .maybeSingle();
+  if (error || !data) throw new Error("Das Tier-Avatar konnte nicht gespeichert werden.");
+  await localDb.children.put(await encryptLocalChild(data));
+  return data;
 }
 
 /** Retries pending child-profile writes without logging any profile data. */
