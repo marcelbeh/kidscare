@@ -1,24 +1,23 @@
 import type { SVGProps } from "react";
 
-type FoxTone = "coral" | "orange";
+type FoxTone = "emma" | "leni";
 
-export const foxToneForChild = (name: string): FoxTone => name.trim().toLowerCase() === "leni" ? "coral" : "orange";
+export const foxToneForChild = (name: string): FoxTone => name.trim().toLowerCase() === "leni" ? "leni" : "emma";
 
-function FoxHead({ tone = "orange", ...props }: { tone?: FoxTone } & SVGProps<SVGSVGElement>) {
-  const fur = tone === "coral" ? "#F47F70" : "#F79445";
-  const ear = tone === "coral" ? "#C95C5C" : "#D96743";
-  return <svg viewBox="0 0 64 64" fill="none" aria-hidden="true" {...props}>
-    <path d="M10 29 7 8c0-2 2-3 4-1l14 11a28 28 0 0 1 14 0L53 7c2-1 4 0 4 2l-3 21c-1 16-10 26-22 26S11 45 10 29Z" fill={fur} stroke="#351D2A" strokeWidth="2.5" strokeLinejoin="round"/>
-    <path d="m12 13 9 8-7 3-2-11Zm40 0-9 8 7 3 2-11Z" fill={ear}/>
+export function FoxAvatar({ tone = "emma", ...props }: { tone?: FoxTone } & SVGProps<SVGSVGElement>) {
+  const leni = tone === "leni";
+  const fur = leni ? "#F28DA3" : "#F79445";
+  const ear = leni ? "#D96F8A" : "#D96743";
+  const line = "#351D2A";
+  return <svg viewBox="0 0 64 64" fill="none" aria-hidden="true" data-fox={leni ? "leni" : "emma"} {...props}>
+    <path d="M10 29 7 8c0-2 2-3 4-1l14 11a28 28 0 0 1 14 0L53 7c2-1 4 0 4 2l-3 21c-1 16-10 26-22 26S11 45 10 29Z" fill={fur} stroke={line} strokeWidth="2.5" strokeLinejoin="round"/>
+    <path d={leni ? "m12 13 9 8-7 3-2-11Zm40 0-9 8 7 3 2-11Z" : "m11 12 10 9-7 3-3-12Zm42-1-10 10 7 3 3-13Z"} fill={ear}/>
     <path d="M14 30c5 1 9 5 12 11 2 4 5 7 6 7s4-3 6-7c3-6 7-10 12-11-2 13-8 20-18 20s-16-7-18-20Z" fill="#FFE8CF"/>
-    <path d="M21 31c2-3 5-4 8-2m6 0c3-2 6-1 8 2" stroke="#351D2A" strokeWidth="2.6" strokeLinecap="round"/>
+    {leni ? <path d="M20 31c2-3 5-3 8 0m7 0c3-3 6-3 8 0" stroke={line} strokeWidth="2.5" strokeLinecap="round"/> : <path d="M21 31c2-3 5-4 8-2m6 0c3-2 6-1 8 2" stroke={line} strokeWidth="2.6" strokeLinecap="round"/>}
     <path d="M29 40c2-2 4-2 6 0l-3 3-3-3Z" fill="#512638"/>
-    <path d="M27 44c2 2 8 2 10 0" stroke="#A34C45" strokeWidth="1.8" strokeLinecap="round"/>
+    <path d="M27 44c2 2 8 2 10 0" stroke={leni ? "#B8516A" : "#A34C45"} strokeWidth="1.8" strokeLinecap="round"/>
+    {leni ? <g stroke="#8D405B" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M46 15c2-5 8-4 8 0 0 4-6 7-8 9-2-2-8-5-8-9 0-4 6-5 8 0Z" fill="#FFD3DE"/><path d="M45 15h2"/></g> : <path d="m16 42 1 2 2 1-2 1-1 2-1-2-2-1 2-1 1-2Z" fill="#FFE3A5"/>}
   </svg>;
-}
-
-export function FoxAvatar({ tone = "orange", ...props }: { tone?: FoxTone } & SVGProps<SVGSVGElement>) {
-  return <FoxHead tone={tone} {...props} />;
 }
 
 export function FoxPair(props: SVGProps<SVGSVGElement>) {
