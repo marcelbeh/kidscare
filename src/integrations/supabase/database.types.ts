@@ -80,6 +80,7 @@ export type Database = {
           id: string
           last_name: string | null
           notes: string | null
+          avatar_key: string | null
           profile_image_path: string | null
           updated_at: string
         }
@@ -94,6 +95,7 @@ export type Database = {
           id?: string
           last_name?: string | null
           notes?: string | null
+          avatar_key?: string | null
           profile_image_path?: string | null
           updated_at?: string
         }
@@ -107,6 +109,7 @@ export type Database = {
           id?: string
           last_name?: string | null
           notes?: string | null
+          avatar_key?: string | null
           profile_image_path?: string | null
           updated_at?: string
         }
