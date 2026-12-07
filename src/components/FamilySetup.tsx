@@ -1,21 +1,19 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { LogOut, Plus, Users, UserRound, RefreshCw, House, Thermometer, Pill, FileText, ClipboardList } from "lucide-react";
+import { LogOut, Plus, Users, UserRound, RefreshCw, House, Thermometer, Pill, FileText } from "lucide-react";
 import type { Tables } from "../integrations/supabase/database.types";
 import { createFamily, listMyFamilies, type FamilySummary } from "../lib/family-repository";
 import { createChild, getSyncStatusForCurrentUser, listChildren, syncPendingChildren } from "../lib/child-repository";
 import type { SyncStatusSummary } from "../domain/sync-status";
 import { supabase } from "../lib/supabase";
-import { formatTimerCountdown, getMedicationTimer } from "../domain/medication-timer";
+import { formatTimerCountdown, getMedicationTimer, MEDICATION_MINIMUM_INTERVAL_MS } from "../domain/medication-timer";
 import HealthView from "./HealthView";
 
 type ChildRecord = Tables<"children">;
-type Destination = "home" | "children" | "fever" | "medications" | "reports" | "symptoms";
-type DashboardReading = { value_celsius: number; measured_at: string };
-type DashboardAdministration = { medication_id: string; administered_at: string; recorded_amount: number | null; amount_unit: string | null };
+type Destination = "home" | "children" | "fever" | "medications" | "reports";
+type DashboardAdministration = { medication_id: string; administered_at: string };
 type DashboardMedication = { id: string; name: string; active_ingredient: string | null };
-type DashboardIllness = { title: string; started_at: string };
-type ChildSnapshot = { reading: DashboardReading | null; administrations: DashboardAdministration[]; medications: DashboardMedication[]; medicationNames: Record<string, string>; illness: DashboardIllness | null };
-const dashboardDate = (value: string) => new Date(value).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" });
+type ChildSnapshot = { administrations: DashboardAdministration[]; medications: DashboardMedication[] };
+const dashboardDate = (value: string) => new Date(value).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
 const dashboardMedications = ["Paracetamol", "Ibuprofen"] as const;
 
 const navigation: { id: Destination; label: string; Icon: typeof House }[] = [
@@ -44,7 +42,22 @@ export default function FamilySetup() {
   const [selectedChild, setSelectedChild] = useState<ChildRecord | null>(null);
   const [activeDestination, setActiveDestination] = useState<Destination>("home");
   const [healthByChild, setHealthByChild] = useState<Record<string, ChildSnapshot>>({});
+  const [dashboardHealthLoading, setDashboardHealthLoading] = useState(false);
   const [dashboardNow, setDashboardNow] = useState(Date.now());
+  const runningTimers = children.flatMap((child) => dashboardMedications.flatMap((name) => {
+    const snapshot = healthByChild[child.id];
+    const medication = snapshot?.medications.find((item) => item.name.toLowerCase() === name.toLowerCase() || item.active_ingredient?.toLowerCase() === name.toLowerCase());
+    const latest = medication ? snapshot?.administrations.find((entry) => entry.medication_id === medication.id) : undefined;
+    const timer = getMedicationTimer(latest?.administered_at ?? null, dashboardNow);
+    return timer.status === "waiting" ? [{ child, name, timer }] : [];
+  }));
+
+  function selectFamily(familyId: string) {
+    setChildren([]);
+    setHealthByChild({});
+    setSelectedChild(null);
+    setSelectedFamilyId(familyId);
+  }
 
   function navigate(destination: Destination) {
     setError("");
@@ -92,8 +105,9 @@ export default function FamilySetup() {
   }, []);
 
   useEffect(() => {
+    setChildren([]);
+    setHealthByChild({});
     if (!selectedFamilyId) {
-      setChildren([]);
       return;
     }
     let active = true;
@@ -120,34 +134,29 @@ export default function FamilySetup() {
   }, []);
 
   useEffect(() => {
-    if (!selectedFamilyId || children.length === 0 || !supabase) { setHealthByChild({}); return; }
+    setHealthByChild({});
+    if (!selectedFamilyId || children.length === 0 || !supabase) { setDashboardHealthLoading(false); return; }
     let active = true;
+    setDashboardHealthLoading(true);
     const ids = children.map((child) => child.id);
     void Promise.all([
-      supabase.from("temperature_entries").select("child_id,value_celsius,measured_at").eq("family_id", selectedFamilyId).in("child_id", ids).is("deleted_at", null).order("measured_at", { ascending: false }),
-      supabase.from("medication_administrations").select("child_id,medication_id,administered_at,recorded_amount,amount_unit").eq("family_id", selectedFamilyId).in("child_id", ids).is("deleted_at", null).order("administered_at", { ascending: false }),
+      supabase.from("medication_administrations").select("child_id,medication_id,administered_at").eq("family_id", selectedFamilyId).in("child_id", ids).is("deleted_at", null).gte("administered_at", new Date(Date.now() - MEDICATION_MINIMUM_INTERVAL_MS).toISOString()).order("administered_at", { ascending: false }),
       supabase.from("medications").select("id,name,active_ingredient,child_id").eq("family_id", selectedFamilyId).in("child_id", ids).is("deleted_at", null),
-      supabase.from("illness_episodes").select("child_id,title,started_at").eq("family_id", selectedFamilyId).in("child_id", ids).is("deleted_at", null).is("ended_at", null),
-    ]).then(([readings, administrations, meds, illnesses]) => {
+    ]).then(([administrations, meds]) => {
       if (!active) return;
-      if (readings.error || administrations.error || meds.error || illnesses.error) { setError("Die Gesundheitsübersicht konnte nicht geladen werden."); return; }
+      if (administrations.error || meds.error) { setError("Die Gesundheitsübersicht konnte nicht geladen werden."); return; }
       const byId: Record<string, ChildSnapshot> = {};
       children.forEach((child) => {
-        const reading = readings.data?.find((row) => row.child_id === child.id);
         const childMedications = (meds.data?.filter((row) => row.child_id === child.id) ?? []).map(({ id, name, active_ingredient }) => ({ id, name, active_ingredient }));
-        const names = Object.fromEntries(childMedications.map((med) => [med.id, med.name]));
         byId[child.id] = {
-          reading: reading ? { value_celsius: reading.value_celsius, measured_at: reading.measured_at } : null,
-          administrations: (administrations.data?.filter((row) => row.child_id === child.id) ?? []).map(({ medication_id, administered_at, recorded_amount, amount_unit }) => ({ medication_id, administered_at, recorded_amount, amount_unit })),
+          administrations: (administrations.data?.filter((row) => row.child_id === child.id) ?? []).map(({ medication_id, administered_at }) => ({ medication_id, administered_at })),
           medications: childMedications,
-          medicationNames: names,
-          illness: (() => { const row = illnesses.data?.find((entry) => entry.child_id === child.id); return row ? { title: row.title, started_at: row.started_at } : null; })(),
         };
       });
       setHealthByChild(byId);
-    }).catch(() => { if (active) setError("Die Gesundheitsübersicht konnte nicht geladen werden."); });
+    }).catch(() => { if (active) setError("Die Gesundheitsübersicht konnte nicht geladen werden."); }).finally(() => { if (active) setDashboardHealthLoading(false); });
     return () => { active = false; };
-  }, [selectedFamilyId, children]);
+  }, [selectedFamilyId, children, selectedChild]);
 
   useEffect(() => {
     let active = true;
@@ -248,124 +257,55 @@ export default function FamilySetup() {
       </header>
 
       {selectedChild ? (
-        <HealthView child={selectedChild} onBack={() => { setSelectedChild(null); setActiveDestination("children"); }} destination={activeDestination} />
+        <HealthView key={selectedChild.id} child={selectedChild} children={children} onSelectChild={setSelectedChild} onBack={() => { setSelectedChild(null); setActiveDestination("children"); }} destination={activeDestination === "home" || activeDestination === "children" ? "fever" : activeDestination} />
       ) : <section className="welcome">
-        <p className="eyebrow">GUTEN ABEND</p>
-        <h1>Alles im Blick.</h1>
-        <p className="intro">Eure Familienübersicht für heute.</p>
+        <p className="eyebrow">{activeDestination === "home" ? "GUTEN ABEND" : activeDestination === "children" ? "FAMILIE" : activeDestination === "fever" ? "GESUNDHEIT" : activeDestination === "medications" ? "VERLAUF" : "ÜBERSICHT"}</p>
+        <h1>{activeDestination === "home" ? "Alles im Blick." : activeDestination === "children" ? "Kinderprofile" : activeDestination === "fever" ? "Fieber" : activeDestination === "medications" ? "Medikamente" : "Berichte"}</h1>
+        {activeDestination === "home" && <p className="intro">Eure Familienübersicht für heute.</p>}
       </section>}
 
-      {!online && !selectedChild && <p className="sync-note" role="status">Keine Internetverbindung. Gespeicherte Kinderprofile bleiben auf diesem Gerät verfügbar.</p>}
+      {!online && !selectedChild && activeDestination === "home" && <p className="sync-note" role="status">Offline · gespeicherte Kinderprofile bleiben verfügbar.</p>}
 
-      {selectedChild ? null : loading ? (
-        <section className="children-card"><p className="intro">Familien werden geladen …</p></section>
-      ) : families.length === 0 ? (
-        <section className="children-card" id="children-section">
-          <div className="empty-state">
-            <div className="empty-icon"><Users size={23} /></div>
-            <strong>Noch kein Familienbereich</strong>
-            <span>Erstelle einen Familienbereich, damit eure Einträge später sicher zusammengeführt werden können.</span>
+      {!selectedChild && activeDestination === "home" && (loading ? <section className="children-card"><p className="intro">Familien werden geladen …</p></section> : <>
+        <section className="children-card dashboard-family-card">
+          <div className="section-heading"><div><p className="eyebrow">FAMILIE</p><h2>{families.find((family) => family.id === selectedFamilyId)?.name ?? "Willkommen bei FEVERLY"}</h2></div><span className="privacy-pill"><Users size={14}/>{children.length} {children.length === 1 ? "Kind" : "Kinder"}</span></div>
+          {families.length > 1 && <div className="family-switcher">{families.map((family) => <button key={family.id} className={family.id === selectedFamilyId ? "family-chip active" : "family-chip"} onClick={() => selectFamily(family.id)} type="button">{family.name}</button>)}</div>}
+          {families.length === 0 ? <p className="dashboard-family-names">Richte im Bereich „Kinder“ euren Familienbereich ein.</p> : <p className="dashboard-family-names">{childrenLoading ? "Kinderprofile werden geladen …" : children.length ? children.map((child) => child.first_name).join(" · ") : "Noch keine Kinderprofile"}</p>}
+          <div className="dashboard-actions dashboard-primary-actions">
+            <button type="button" disabled={!children.length} onClick={() => navigate("fever")}><Thermometer size={21}/><span>Messwert hinzufügen</span></button>
+            <button type="button" disabled={!children.length} onClick={() => navigate("medications")}><Pill size={21}/><span>Medikamenteneinnahme</span></button>
           </div>
-          <form className="family-form" onSubmit={handleCreateFamily}>
-            <label htmlFor="family-name">Name des Familienbereichs</label>
-            <input id="family-name" value={familyName} onChange={(event) => setFamilyName(event.target.value)} placeholder="z. B. Unsere Familie" maxLength={120} required />
-            <button className="primary-button" type="submit" disabled={busy}>
-              <Plus size={17} /> {busy ? "Wird angelegt …" : "Familie anlegen"}
-            </button>
-          </form>
+          {families.length === 0 && <button className="text-button" type="button" onClick={() => navigate("children")}>Familie einrichten</button>}
         </section>
-      ) : (
-        <section className="children-card" id="children-section">
-          <div className="section-heading">
-            <div><p className="eyebrow">DEINE FAMILIE</p><h2>Familienbereich</h2></div>
-            <span className="privacy-pill"><Users size={13} /> {families.length} {families.length === 1 ? "Familie" : "Familien"}</span>
-          </div>
-          {families.length > 1 && (
-            <div className="family-switcher">
-              {families.map((family) => (
-                <button key={family.id} className={family.id === selectedFamilyId ? "family-chip active" : "family-chip"} onClick={() => setSelectedFamilyId(family.id)} type="button">
-                  {family.name}
-                </button>
-              ))}
-            </div>
-          )}
-          <div className="section-heading child-heading">
-            <div><p className="eyebrow">KINDERPROFILE</p><h2>{children.length} {children.length === 1 ? "Profil" : "Profile"}</h2></div>
-            <span className="action-icon"><UserRound size={18} /></span>
-          </div>
-          {childrenLoading ? <p className="intro">Profile werden geladen …</p> : children.length === 0 ? (
-            <div className="empty-state compact-empty">
-              <div className="empty-icon"><UserRound size={22} /></div>
-              <strong>Noch keine Kinderprofile</strong>
-              <span>Lege das erste Profil an. Weitere Gesundheitsdaten kannst du später ergänzen.</span>
-            </div>
-          ) : (
-            <div className="family-list">
-              {children.map((child) => (
-                <button className="family-row family-row-button" key={child.id} type="button" onClick={() => { setActiveDestination("children"); setSelectedChild(child); }} aria-label={`Gesundheitsansicht für ${child.first_name} öffnen`}>
-                  <span className="action-icon"><UserRound size={19} /></span>
-                  <span className="dashboard-child-copy"><strong>{child.first_name} {child.last_name ?? ""}</strong><small>{child.date_of_birth ? new Date(child.date_of_birth + "T12:00:00").toLocaleDateString("de-DE") : "Geburtsdatum nicht hinterlegt"}</small><small>{healthByChild[child.id]?.illness ? `Aktuell: ${healthByChild[child.id].illness!.title}` : "Keine aktive Erkrankung"} · {healthByChild[child.id]?.reading ? `${Number(healthByChild[child.id]!.reading!.value_celsius).toFixed(1)} °C · ${dashboardDate(healthByChild[child.id]!.reading!.measured_at)}` : "Noch keine Temperaturmessung"}</small></span>
-                  <span className="action-arrow" aria-hidden="true">›</span>
-                </button>
-              ))}
-            </div>
-          )}
-          {children.length > 0 && <div className="dashboard-overview">
-            <div className="section-heading"><div><p className="eyebrow">HEUTE</p><h2>Gesundheit im Blick</h2></div><span className="status-dot" /></div>
-            <p className="dashboard-hint">Letzte Messwerte, aktive Erkrankungen, dokumentierte Gaben und laufende Timer pro Kind.</p>
-            <div className="dashboard-actions"><button type="button" onClick={() => navigate("fever")}><Thermometer size={17}/><span>Messen</span></button><button type="button" onClick={() => navigate("medications")}><Pill size={17}/><span>Medikamente</span></button><button type="button" onClick={() => navigate("symptoms")}><ClipboardList size={17}/><span>Symptome</span></button><button type="button" onClick={() => navigate("reports")}><FileText size={17}/><span>Berichte</span></button></div>
-            <div className="dashboard-timers">
-              {children.map((child) => {
-                const snapshot = healthByChild[child.id];
-                return <section className="child-timer-group" key={child.id} aria-label={`Medikamenten-Timer für ${child.first_name}`}>
-                  <h3>{child.first_name} · Mindestabstand-Timer</h3>
-                  <div className="dashboard-timer-grid">
-                    {dashboardMedications.map((name) => {
-                      const medication = snapshot?.medications.find((item) => item.name.toLowerCase() === name.toLowerCase() || item.active_ingredient?.toLowerCase() === name.toLowerCase());
-                      const latest = medication ? snapshot?.administrations.find((entry) => entry.medication_id === medication.id) : undefined;
-                      const rawMinimum = medication ? Number(localStorage.getItem(`health-minimum-hours-${child.id}-${medication.id}`)) : Number.NaN;
-                      const minimumHours = Number.isFinite(rawMinimum) && rawMinimum >= 1 && rawMinimum <= 24 ? rawMinimum : null;
-                      const timer = getMedicationTimer(latest?.administered_at ?? null, minimumHours, dashboardNow);
-                      const statusLabel = timer.status === "waiting" ? "Läuft" : timer.status === "ready" ? "Mindestabstand erreicht" : timer.status === "not-configured" ? "Mindestabstand einstellen" : "Keine Gabe erfasst";
-                      return <article className={`dashboard-timer-card timer-${timer.status}`} key={`${child.id}-${name}`}>
-                        <div className="dashboard-timer-head"><h4>{name}</h4><span className="timer-status"><i aria-hidden="true" />{statusLabel}</span></div>
-                        <p className="timer-child-label">{child.first_name}</p>
-                        <strong className="timer-countdown" aria-label={timer.status === "not-configured" ? "Mindestabstand nicht eingestellt" : timer.status === "not-recorded" ? "Noch keine Einnahme dokumentiert" : `${formatTimerCountdown(timer.remainingMs)} verbleibend`}>{timer.status === "waiting" || timer.status === "ready" ? formatTimerCountdown(timer.remainingMs) : "—:—:—"}</strong>
-                        <div className="timer-progress" role="progressbar" aria-label={`Fortschritt Mindestabstand ${name} für ${child.first_name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(timer.progress * 100)}><span style={{ width: `${timer.progress * 100}%` }} /></div>
-                        <dl className="timer-details">
-                          <div><dt>Letzte Einnahme</dt><dd>{timer.lastTakenAt ? dashboardDate(timer.lastTakenAt) : "Noch nicht dokumentiert"}</dd></div>
-                          <div><dt>Eingestellter Mindestabstand</dt><dd>{minimumHours === null ? "Nicht eingestellt" : `${minimumHours} ${minimumHours === 1 ? "Stunde" : "Stunden"}`}</dd></div>
-                          <div><dt>Frühester Zeitpunkt</dt><dd>{timer.earliestAt !== null ? dashboardDate(new Date(timer.earliestAt).toISOString()) : "Nicht verfügbar"}</dd></div>
-                        </dl>
-                      </article>;
-                    })}
-                  </div>
-                </section>;
-              })}
-              <p className="dashboard-timer-note">Der Timer zeigt nur den eingestellten Mindestabstand. Er enthält keine Dosierungs- oder Einnahmeempfehlung.</p>
-            </div>
-          </div>}
-          <form className="family-form child-form" onSubmit={handleCreateChild}>
-            <p className="eyebrow">KIND HINZUFÜGEN</p>
-            <label htmlFor="child-first-name">Vorname</label>
-            <input id="child-first-name" value={firstName} onChange={(event) => setFirstName(event.target.value)} maxLength={80} required />
-            <label htmlFor="child-last-name">Nachname (optional)</label>
-            <input id="child-last-name" value={lastName} onChange={(event) => setLastName(event.target.value)} maxLength={80} />
-            <label htmlFor="child-dob">Geburtsdatum (optional)</label>
-            <input id="child-dob" type="date" value={dateOfBirth} onChange={(event) => setDateOfBirth(event.target.value)} />
-            <button className="primary-button" type="submit" disabled={busy || !selectedFamilyId}>
-              <Plus size={17} /> {busy ? "Wird gespeichert …" : "Kinderprofil anlegen"}
-            </button>
-          </form>
-          {notice && <p className="success-message" role="status">{notice}</p>}
-          {syncStatus.pending > 0 && <p className="sync-note" role="status"><RefreshCw size={13} /> {syncStatus.pending} {syncStatus.pending === 1 ? "Eintrag wartet" : "Einträge warten"} auf Synchronisierung.</p>}
-          {syncStatus.failed > 0 && <div className="sync-warning" role="status">
-            <span>{syncStatus.failed} {syncStatus.failed === 1 ? "Eintrag konnte" : "Einträge konnten"} nicht synchronisiert werden. Die Daten bleiben lokal gespeichert.</span>
-            <button type="button" className="text-button" onClick={() => void handleRetrySync()} disabled={!online}>Erneut versuchen</button>
-          </div>}
-          {syncStatus.conflicts > 0 && <p className="sync-warning" role="status">{syncStatus.conflicts} Änderung {syncStatus.conflicts === 1 ? "braucht" : "brauchen"} eine Prüfung. Es wurde nichts überschrieben.</p>}
-        </section>
-      )}
+        {runningTimers.length > 0 ? <section className="dashboard-timers" aria-label="Laufende Medikamenten-Timer">
+          <div className="section-heading"><div><p className="eyebrow">LIVE</p><h2>Laufende Timer</h2></div></div>
+          <div className="dashboard-timer-grid">{runningTimers.map(({ child, name, timer }) => <article className={`dashboard-timer-card timer-waiting timer-${name.toLowerCase()}`} key={`${child.id}-${name}`}>
+            <div className="dashboard-timer-head"><h4>{name}</h4><span className="timer-status"><i aria-hidden="true"/>Läuft</span></div>
+            <p className="timer-child-label">{child.first_name}</p>
+            <strong className="timer-countdown">{formatTimerCountdown(timer.remainingMs)}</strong>
+            <div className="timer-progress" role="progressbar" aria-label={`6-Stunden-Timer ${name} für ${child.first_name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(timer.progress * 100)}><span style={{ width: `${timer.progress * 100}%` }}/></div>
+            {timer.lastTakenAt && <p className="timer-last-dose">Letzte Einnahme · {dashboardDate(timer.lastTakenAt)}</p>}
+            {timer.earliestAt !== null && <p className="timer-next-dose">6-Stunden-Mindestabstand · frühestens {new Date(timer.earliestAt).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}</p>}
+          </article>)}</div>
+        </section> : !childrenLoading && children.length > 0 ? <p className="dashboard-empty-timers">{dashboardHealthLoading ? "Timer werden geladen …" : "Keine laufenden Medikamenten-Timer."}</p> : null}
+      </>)}
+
+      {!selectedChild && activeDestination === "children" && (loading ? <section className="children-card"><p className="intro">Familien werden geladen …</p></section> : <section className="children-card" id="children-section">
+        {families.length === 0 ? <>
+          <div className="empty-state"><div className="empty-icon"><Users size={23}/></div><strong>Noch kein Familienbereich</strong><span>Erstelle euren Familienbereich, um Kinderprofile anzulegen.</span></div>
+          <form className="family-form" onSubmit={handleCreateFamily}><label htmlFor="family-name">Name der Familie</label><input id="family-name" value={familyName} onChange={(event) => setFamilyName(event.target.value)} placeholder="z. B. Familie Baldauf" maxLength={120} required/><button className="primary-button" type="submit" disabled={busy}><Plus size={17}/>{busy ? "Wird angelegt …" : "Familie anlegen"}</button></form>
+        </> : <>
+          <div className="section-heading"><div><p className="eyebrow">FAMILIENBEREICH</p><h2>{families.find((family) => family.id === selectedFamilyId)?.name}</h2></div><span className="privacy-pill"><Users size={13}/>{families.length} {families.length === 1 ? "Familie" : "Familien"}</span></div>
+          {families.length > 1 && <div className="family-switcher">{families.map((family) => <button key={family.id} className={family.id === selectedFamilyId ? "family-chip active" : "family-chip"} onClick={() => selectFamily(family.id)} type="button">{family.name}</button>)}</div>}
+          <div className="section-heading child-heading"><div><p className="eyebrow">KINDERPROFILE</p><h2>{children.length} {children.length === 1 ? "Profil" : "Profile"}</h2></div><span className="action-icon"><UserRound size={18}/></span></div>
+          {childrenLoading ? <p className="intro">Profile werden geladen …</p> : children.length === 0 ? <p className="intro">Lege das erste Kinderprofil an.</p> : <div className="family-list">{children.map((child) => <button className="family-row family-row-button" key={child.id} type="button" onClick={() => { setActiveDestination("fever"); setSelectedChild(child); }} aria-label={`Gesundheitsbereich für ${child.first_name} öffnen`}><span className="action-icon"><UserRound size={19}/></span><span className="dashboard-child-copy"><strong>{child.first_name} {child.last_name ?? ""}</strong><small>{child.date_of_birth ? `Geboren am ${new Date(child.date_of_birth + "T12:00:00").toLocaleDateString("de-DE")}` : "Geburtsdatum nicht hinterlegt"}</small></span><span className="action-arrow" aria-hidden="true">›</span></button>)}</div>}
+          <form className="family-form child-form" onSubmit={handleCreateChild}><p className="eyebrow">KIND HINZUFÜGEN</p><label htmlFor="child-first-name">Vorname</label><input id="child-first-name" value={firstName} onChange={(event) => setFirstName(event.target.value)} maxLength={80} required/><label htmlFor="child-last-name">Nachname (optional)</label><input id="child-last-name" value={lastName} onChange={(event) => setLastName(event.target.value)} maxLength={80}/><label htmlFor="child-dob">Geburtsdatum (optional)</label><input id="child-dob" type="date" value={dateOfBirth} onChange={(event) => setDateOfBirth(event.target.value)}/><button className="primary-button" type="submit" disabled={busy || !selectedFamilyId}><Plus size={17}/>{busy ? "Wird gespeichert …" : "Kinderprofil anlegen"}</button></form>
+        </>}
+        {notice && <p className="success-message" role="status">{notice}</p>}
+        {syncStatus.pending > 0 && <p className="sync-note" role="status"><RefreshCw size={13}/>{syncStatus.pending} {syncStatus.pending === 1 ? "Eintrag wartet" : "Einträge warten"} auf Synchronisierung.</p>}
+        {syncStatus.failed > 0 && <div className="sync-warning" role="status"><span>{syncStatus.failed} {syncStatus.failed === 1 ? "Eintrag konnte" : "Einträge konnten"} nicht synchronisiert werden.</span><button type="button" className="text-button" onClick={() => void handleRetrySync()} disabled={!online}>Erneut versuchen</button></div>}
+        {syncStatus.conflicts > 0 && <p className="sync-warning" role="status">{syncStatus.conflicts} Änderung braucht eine Prüfung. Es wurde nichts überschrieben.</p>}
+      </section>)}
       {error && <p className="auth-message" role="alert">{error}</p>}
       <p className="bottom-note">Deine Einträge. Deine Familie. Deine Kontrolle.</p>
       <nav className="bottom-navigation" aria-label="Hauptnavigation">

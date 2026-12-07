@@ -3,26 +3,26 @@ export type MedicationTimer = {
   earliestAt: number | null;
   remainingMs: number;
   progress: number;
-  status: "waiting" | "ready" | "not-recorded" | "not-configured";
+  status: "waiting" | "ready" | "not-recorded";
 };
 
-export function getMedicationTimer(lastTakenAt: string | null, minimumHours: number | null, now: number): MedicationTimer {
-  if (minimumHours === null) return { lastTakenAt, earliestAt: null, remainingMs: 0, progress: 0, status: "not-configured" };
+export const MEDICATION_MINIMUM_INTERVAL_MS = 6 * 3_600_000;
+
+export function getMedicationTimer(lastTakenAt: string | null, now: number): MedicationTimer {
   if (!lastTakenAt) return { lastTakenAt: null, earliestAt: null, remainingMs: 0, progress: 0, status: "not-recorded" };
 
   const takenAt = new Date(lastTakenAt).getTime();
-  const intervalMs = minimumHours * 3_600_000;
-  if (!Number.isFinite(takenAt) || !Number.isFinite(intervalMs) || intervalMs <= 0) {
+  if (!Number.isFinite(takenAt)) {
     return { lastTakenAt: null, earliestAt: null, remainingMs: 0, progress: 0, status: "not-recorded" };
   }
 
-  const earliestAt = takenAt + intervalMs;
+  const earliestAt = takenAt + MEDICATION_MINIMUM_INTERVAL_MS;
   const remainingMs = Math.max(0, earliestAt - now);
   return {
     lastTakenAt,
     earliestAt,
     remainingMs,
-    progress: Math.max(0, Math.min(1, (now - takenAt) / intervalMs)),
+    progress: Math.max(0, Math.min(1, (now - takenAt) / MEDICATION_MINIMUM_INTERVAL_MS)),
     status: remainingMs > 0 ? "waiting" : "ready",
   };
 }

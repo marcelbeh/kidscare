@@ -13,7 +13,7 @@ The deployed schema already contains symptom and care-note tables, scoped family
 
 ## Verification
 
-TypeScript project build (`tsc -b`) completed. Vite bundling could not run because macOS rejected the installed native Rollup binary due to a code-signing Team ID mismatch. The package manager also could not reach npm registry to repair dependencies. No deployment target or publishing credentials are configured in this workspace, so the change is prepared locally but not published.
+The TypeScript project check (`tsc -b`) passes locally. Local Vitest and Vite execution are blocked by macOS rejecting the installed native Rollup binary because its code-signing Team ID does not match the process. GitHub Actions runs tests and the production build before deploying Pages.
 
 ## Logo
 
@@ -22,6 +22,6 @@ TypeScript project build (`tsc -b`) completed. Vite bundling could not run becau
 
 ## Dashboard medication timers
 
-- Added separate Paracetamol and Ibuprofen countdown cards for every child, with the last saved intake, the child's configured minimum interval, and its earliest timestamp. No interval is prefilled; a timer remains unset until the family configures it.
-- Countdown and elapsed progress recalculate every second from persisted administration timestamps and refresh on foreground return. An elapsed interval is labeled “Mindestabstand erreicht”; no dose or intake is recommended.
-- Added unit coverage for remaining-time calculations, elapsed status, missing data, and the hours:minutes:seconds display.
+- The dashboard shows only currently running Paracetamol and Ibuprofen timers, separated by child. Each countdown uses the fixed six-hour interval and is rebuilt from saved administration timestamps on load. Expired timers disappear.
+- The dashboard keeps family context and two quick actions. Child profiles, fever tracking, medication history, and PDF reports each have their own navigation view; forms are kept out of the dashboard.
+- Unit coverage checks the six-hour threshold, expiry, missing timestamps, and hours:minutes:seconds formatting.

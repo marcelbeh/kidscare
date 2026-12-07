@@ -3,6 +3,7 @@ import { ArrowLeft, Plus, Thermometer, Activity, Pill, FileDown, Pencil, Trash2,
 import type { Tables } from "../integrations/supabase/database.types";
 import { supabase } from "../lib/supabase";
 import { buildHealthReportHtml } from "../lib/health-report";
+import { MEDICATION_MINIMUM_INTERVAL_MS } from "../domain/medication-timer";
 
 type Child = Tables<"children">;
 type Reading = Tables<"temperature_entries">;
@@ -24,19 +25,13 @@ const localDateTime = () => {
 const formatDate = (value: string) => new Date(value).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" });
 const formatTime = (value: string) => new Date(value).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
 const medicationNames = ["Paracetamol", "Ibuprofen"] as const;
-const minimumIntervalKey = (childId: string, medicationId: string) => `health-minimum-hours-${childId}-${medicationId}`;
-const configuredMinimumHours = (childId: string, medicationId: string) => {
-  const raw = localStorage.getItem(minimumIntervalKey(childId, medicationId));
-  const hours = raw === null ? Number.NaN : Number(raw);
-  return Number.isFinite(hours) && hours >= 1 && hours <= 24 ? hours : null;
-};
 const symptomOptions = ["Fieber", "Husten", "Schnupfen", "Halsschmerzen", "Kopfschmerzen", "Bauchschmerzen", "Übelkeit", "Erbrechen", "Durchfall", "Ausschlag", "Schüttelfrost", "Müdigkeit", "Appetitlosigkeit", "Ohrenschmerzen"];
 
 function SymptomChooser({ selected, onChange }: { selected: string[]; onChange: (items: string[]) => void }) {
   return <div className="symptom-choices" role="group" aria-label="Symptome auswählen">{symptomOptions.map((item) => <label key={item}><input type="checkbox" checked={selected.includes(item)} onChange={(event) => onChange(event.target.checked ? [...selected, item] : selected.filter((value) => value !== item))}/><span>{item}</span></label>)}</div>;
 }
 
-export default function HealthView({ child, onBack, destination }: { child: Child; onBack: () => void; destination: "home" | "children" | "fever" | "medications" | "reports" | "symptoms" }) {
+export default function HealthView({ child, children, onSelectChild, onBack, destination }: { child: Child; children: Child[]; onSelectChild: (child: Child) => void; onBack: () => void; destination: "fever" | "medications" | "reports" }) {
   const [readings, setReadings] = useState<Reading[]>([]);
   const [illnesses, setIllnesses] = useState<Illness[]>([]);
   const [medications, setMedications] = useState<Medication[]>([]);
@@ -61,13 +56,10 @@ export default function HealthView({ child, onBack, destination }: { child: Chil
   const [amount, setAmount] = useState("");
   const [amountUnit, setAmountUnit] = useState("ml");
   const [administeredAt, setAdministeredAt] = useState(localDateTime);
-  const [, refreshIntervals] = useState(0);
-  const [now, setNow] = useState(Date.now());
 
   useEffect(() => {
-    const targetId = destination === "fever" ? "fever-section" : destination === "medications" ? "medications-section" : destination === "reports" ? "reports-section" : destination === "symptoms" ? "symptoms-section" : null;
+    const targetId = destination === "fever" ? "fever-section" : destination === "medications" ? "medications-section" : destination === "reports" ? "reports-section" : null;
     if (targetId) window.setTimeout(() => document.getElementById(targetId)?.scrollIntoView({ behavior: "smooth", block: "start" }), 40);
-    else if (destination === "home") window.scrollTo({ top: 0, behavior: "smooth" });
   }, [destination, child.id, loading]);
 
   const refresh = useCallback(async () => {
@@ -89,7 +81,6 @@ export default function HealthView({ child, onBack, destination }: { child: Chil
     setCareNotes(notesResult.data ?? []);
   }, [child.id, child.family_id]);
 
-  useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 30_000); return () => window.clearInterval(timer); }, []);
   useEffect(() => {
     let active = true;
     setLoading(true);
@@ -114,15 +105,6 @@ export default function HealthView({ child, onBack, destination }: { child: Chil
     return { x, y: 82 - ((row.value_celsius - min) / (max - min || 1)) * 58 };
   });
   const chartPoints = chartCoordinates.map(({ x, y }) => `${x},${y}`).join(" ");
-  const latestByMedication = medicationNames.map((name) => {
-    const med = medications.find((item) => item.name.toLowerCase() === name.toLowerCase() || item.active_ingredient?.toLowerCase() === name.toLowerCase());
-    const latest = administrations.find((entry) => entry.medication_id === med?.id);
-    const minimumHours = med ? configuredMinimumHours(child.id, med.id) : null;
-    const remaining = latest && minimumHours !== null ? Math.max(0, new Date(latest.administered_at).getTime() + minimumHours * 3_600_000 - now) : null;
-    return { name, med, latest, minimumHours, remaining };
-  });
-  const countdown = (remaining: number | null, hasLatest: boolean) => remaining === null ? hasLatest ? "Mindestabstand einstellen" : "Keine Einnahme dokumentiert" : remaining <= 0 ? "Mindestabstand erreicht" : `${Math.floor(remaining / 3_600_000)} Std. ${Math.floor((remaining % 3_600_000) / 60_000)} Min.`;
-
   function exportIllness(illness: Illness) {
     const report = window.open("", "_blank");
     if (!report) { setError("Der PDF-Export wurde vom Browser blockiert. Bitte Pop-ups für KidsCare erlauben."); return; }
@@ -169,9 +151,8 @@ export default function HealthView({ child, onBack, destination }: { child: Chil
       if (!Number.isFinite(parsedAmount) || parsedAmount <= 0 || parsedAmount > 10000) throw new Error("Bitte eine plausible Menge größer als 0 eingeben.");
       const latest = administrations.find((entry) => entry.medication_id === medication.id);
       if (latest && date.getTime() < new Date(latest.administered_at).getTime() - 5 * 60_000) throw new Error("Der Zeitpunkt liegt vor der letzten dokumentierten Einnahme dieses Medikaments.");
-      const minimumHours = configuredMinimumHours(child.id, medication.id);
-      if (latest && minimumHours !== null && date.getTime() - new Date(latest.administered_at).getTime() < minimumHours * 3_600_000) {
-        const proceed = window.confirm(`Der dokumentierte Abstand liegt unter dem eingestellten Countdown-Mindestabstand von ${minimumHours} Stunden. Bitte ärztliche Vorgabe oder Packungsbeilage beachten. Einnahme trotzdem dokumentieren?`);
+      if (latest && date.getTime() - new Date(latest.administered_at).getTime() < MEDICATION_MINIMUM_INTERVAL_MS) {
+        const proceed = window.confirm("Der dokumentierte Abstand liegt unter dem festen Mindestabstand von 6 Stunden. Einnahme trotzdem dokumentieren?");
         if (!proceed) return;
       }
       const { error: saveError } = await supabase.from("medication_administrations").insert({ family_id: child.family_id, child_id: child.id, medication_id: medication.id, illness_id: activeIllness?.id ?? null, administered_at: date.toISOString(), recorded_amount: parsedAmount, amount_unit: amountUnit });
@@ -338,12 +319,12 @@ export default function HealthView({ child, onBack, destination }: { child: Chil
   return <>
     <section className="welcome health-welcome">
       <button className="back-button" onClick={onBack} type="button"><ArrowLeft size={16} /> Kinderprofile</button>
-      <p className="eyebrow">GESUNDHEITSANSICHT</p><h1>{child.first_name} {child.last_name ?? ""}</h1>
-      <p className="intro">Erkrankungen und Temperaturmessungen</p>
+      <p className="eyebrow">{destination === "fever" ? "FIEBER & VERLAUF" : destination === "medications" ? "MEDIKAMENTE" : "BERICHTE"}</p><h1>{child.first_name} {child.last_name ?? ""}</h1>
+      <div className="health-child-switcher" role="group" aria-label="Kind auswählen">{children.map((item) => <button key={item.id} type="button" className={item.id === child.id ? "active" : ""} onClick={() => onSelectChild(item)} aria-pressed={item.id === child.id}>{item.first_name}</button>)}</div>
     </section>
     {error && <p className="auth-message" role="alert">{error}</p>}
     {loading ? <section className="children-card"><p className="intro">Gesundheitsdaten werden geladen …</p></section> : <>
-      <section className="children-card health-card" id="reports-section">
+      {destination === "fever" && <section className="children-card health-card" id="illness-section">
         <div className="section-heading"><div><p className="eyebrow">ERKRANKUNG</p><h2>{activeIllness ? activeIllness.title : "Keine aktive Erkrankung"}</h2></div><span className="action-icon"><Activity size={19} /></span></div>
         {activeIllness ? <div className="illness-active"><span>Seit {formatDate(activeIllness.started_at)}</span><button type="button" className="secondary-button" onClick={() => exportIllness(activeIllness)}><FileDown size={16} /> PDF exportieren</button><button type="button" className="secondary-button" onClick={() => void editIllness(activeIllness)}><Pencil size={14}/> Bearbeiten</button><button type="button" className="secondary-button" disabled={busy} onClick={() => void endIllness(activeIllness)}>Erkrankung beenden</button><button type="button" className="danger-button" disabled={busy} onClick={() => void deleteIllness(activeIllness)}><Trash2 size={14}/> Löschen</button></div> : <form className="family-form health-form" onSubmit={startIllness}>
           <label htmlFor="illness-title">Bezeichnung</label><input id="illness-title" value={illnessTitle} onChange={(event) => setIllnessTitle(event.target.value)} maxLength={120} placeholder="z. B. Erkältung" required />
@@ -356,8 +337,8 @@ export default function HealthView({ child, onBack, destination }: { child: Chil
         {activeIllness && <div className="symptom-entry-panel" id="symptoms-section"><div className="section-heading"><div><p className="eyebrow">SYMPTOME</p><h2>Bei dieser Erkrankung</h2></div><span className="action-icon"><ClipboardList size={18}/></span></div><SymptomChooser selected={selectedSymptoms} onChange={setSelectedSymptoms} /><label htmlFor="custom-symptoms">Eigene Symptome (Komma oder Zeilenumbruch)</label><textarea id="custom-symptoms" value={customSymptoms} onChange={(event) => setCustomSymptoms(event.target.value)} placeholder="z. B. ungewöhnliche Unruhe"/><label htmlFor="symptom-severity">Stärke</label><select id="symptom-severity" value={symptomSeverity} onChange={(event) => setSymptomSeverity(event.target.value)}><option value="mild">Leicht</option><option value="moderate">Mittel</option><option value="severe">Stark</option></select><button type="button" className="primary-button" disabled={busy} onClick={() => void saveSymptoms(activeIllness)}>Symptome speichern</button><div className="measurement-list">{symptoms.filter((row) => row.illness_id === activeIllness.id).map((row) => <article className="measurement-row" key={row.id}><div><strong>{row.symptom}</strong><small>{row.severity ?? "Stärke nicht angegeben"} · {formatDate(row.observed_at)}{row.note ? ` · ${row.note}` : ""}</small></div><div className="row-actions"><button type="button" aria-label="Symptom bearbeiten" onClick={() => void editSymptom(row)}><Pencil size={14}/></button><button type="button" className="danger-action" aria-label="Symptom löschen" onClick={() => void deleteSymptom(row)}><Trash2 size={14}/></button></div></article>)}</div></div>}
         {!activeIllness && <div className="symptom-entry-panel" id="symptoms-section"><p className="eyebrow">SYMPTOME</p><strong>Lege zuerst eine Erkrankung an.</strong><p className="intro">Danach kannst du Symptome für diesen Verlauf auswählen und dokumentieren.</p></div>}
         {illnesses.filter((item) => item.ended_at).map((item) => <div className="illness-active past-illness" key={item.id}><span>{item.title} · {formatDate(item.started_at)} bis {formatDate(item.ended_at!)}</span><button type="button" className="secondary-button" onClick={() => exportIllness(item)}><FileDown size={16} /> PDF</button><button type="button" className="secondary-button" onClick={() => void editIllness(item)}><Pencil size={14}/></button><button type="button" className="danger-button" onClick={() => void deleteIllness(item)}><Trash2 size={14}/></button></div>)}
-      </section>
-      <section className="children-card health-card" id="fever-section">
+      </section>}
+      {destination === "fever" && <section className="children-card health-card" id="fever-section">
         <div className="section-heading"><div><p className="eyebrow">TEMPERATUR</p><h2>Messwerte</h2></div><span className="action-icon"><Thermometer size={19} /></span></div>
         <div className="temperature-stats"><div><small>Letzter Messwert</small><strong>{readings[0] ? `${Number(readings[0].value_celsius).toFixed(1)} °C` : "—"}</strong><small>{readings[0] ? formatDate(readings[0].measured_at) : "Noch kein Eintrag"}</small></div><div><small>Höchster Messwert</small><strong>{highest ? `${Number(highest.value_celsius).toFixed(1)} °C` : "—"}</strong><small>{highest ? formatDate(highest.measured_at) : "Noch kein Eintrag"}</small></div></div>
         {chartReadings.length > 0 && <div className="temperature-chart"><div className="chart-head"><p className="eyebrow">TEMPERATURVERLAUF</p><div className="chart-filters"><button type="button" className={chartRange === "12" ? "selected" : ""} onClick={() => setChartRange("12")}>12</button><button type="button" className={chartRange === "24" ? "selected" : ""} onClick={() => setChartRange("24")}>24</button></div></div><div className="chart-scroll"><svg viewBox="0 0 100 100" role="img" aria-label="Temperaturverlauf mit Temperaturwerten, Uhrzeiten und Medikamenteneinnahmen"><defs><linearGradient id="feverFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#FF817D" stopOpacity=".3"/><stop offset="100%" stopColor="#FF817D" stopOpacity=".015"/></linearGradient></defs><line x1="5" y1="14" x2="95" y2="14"/><line x1="5" y1="48" x2="95" y2="48"/><line x1="5" y1="82" x2="95" y2="82"/><polygon className="chart-area" points={`5,82 ${chartPoints} 95,82`}/><polyline points={chartPoints}/>{chartReadings.map((row, index) => { const { x, y } = chartCoordinates[index]; const tickEvery = Math.max(1, Math.ceil(chartReadings.length / 5)); const showTime = index % tickEvery === 0 || index === chartReadings.length - 1; return <g key={row.id}><circle cx={x} cy={y} r="1.8"><title>{Number(row.value_celsius).toFixed(1)} °C · {formatDate(row.measured_at)}</title></circle><text className="chart-value" x={x} y={Math.max(9, y - 4)} textAnchor="middle">{Number(row.value_celsius).toFixed(1)}°</text>{showTime && <text className="chart-time" x={x} y="96" textAnchor="middle">{formatTime(row.measured_at)}</text>}</g>; })}{administrations.slice(0, 12).map((entry) => { const index = chartReadings.findIndex((reading) => new Date(reading.measured_at).getTime() >= new Date(entry.administered_at).getTime()); const x = index < 0 ? (new Date(entry.administered_at) < new Date(chartReadings[0].measured_at) ? 5 : 95) : chartCoordinates[index].x; return <g key={entry.id}><line className="medication-mark" x1={x} x2={x} y1="14" y2="82"/><text className="medication-mark-label" x={x} y="11" textAnchor="middle">{medications.find((med) => med.id === entry.medication_id)?.name === "Ibuprofen" ? "Ibu" : "Para"}</text></g>; })}</svg></div><p className="chart-caption">Messwerte in °C · Medikamentengaben als farbige Marker</p></div>}
@@ -368,11 +349,10 @@ export default function HealthView({ child, onBack, destination }: { child: Chil
           <button className="primary-button" disabled={busy}><Plus size={16} /> Messwert speichern</button>
         </form>
         <div className="measurement-list"><p className="eyebrow">CHRONOLOGIE</p>{readings.length ? readings.map((row) => <article className="measurement-row" key={row.id}><div><strong>{Number(row.value_celsius).toFixed(1)} °C</strong><small>{formatDate(row.measured_at)}</small></div><span>{methods.find(([key]) => key === row.method)?.[1] ?? "Andere"}</span><div className="row-actions"><button type="button" aria-label="Messung bearbeiten" onClick={() => void editReading(row)}><Pencil size={14}/></button><button type="button" className="danger-action" aria-label="Messung löschen" onClick={() => void deleteReading(row)}><Trash2 size={14}/></button></div></article>) : <p className="intro">Noch keine Messwerte erfasst.</p>}</div>
-      </section>
-      <section className="children-card health-card medication-card" id="medications-section">
+      </section>}
+      {destination === "medications" && <section className="children-card health-card medication-card" id="medications-section">
         <div className="section-heading"><div><p className="eyebrow">MEDIKAMENTE</p><h2>Einnahmen dokumentieren</h2></div><span className="action-icon"><Pill size={19} /></span></div>
         <p className="medication-safety">Keine Dosierungsempfehlung. Einnahmeabstände und Höchstmengen bitte nach ärztlicher Vorgabe oder Packungsbeilage beachten.</p>
-        <div className="medication-countdowns">{latestByMedication.map(({ name, med, latest, minimumHours, remaining }) => <div key={name}><strong>{name}</strong><b>{countdown(remaining, Boolean(latest))}</b><small>{latest ? `Zuletzt: ${formatDate(latest.administered_at)}` : "Noch keine Einnahme dokumentiert"}</small>{med ? <label className="timer-interval-setting" htmlFor={`minimum-hours-${med.id}`}>Mindestabstand für diesen Timer (Stunden)<input id={`minimum-hours-${med.id}`} type="number" min="1" max="24" step="1" placeholder="Einstellen" value={minimumHours ?? ""} onChange={(event) => { const raw = event.target.value; if (raw === "") localStorage.removeItem(minimumIntervalKey(child.id, med.id)); else localStorage.setItem(minimumIntervalKey(child.id, med.id), String(Math.min(24, Math.max(1, Number(raw) || 1)))); refreshIntervals((current) => current + 1); }} /></label> : <small>Lege das Medikament an, um den Timer einzustellen.</small>}</div>)}</div>
         <form className="family-form health-form" onSubmit={saveAdministration}>
           <label htmlFor="medication-name">Medikament</label><select id="medication-name" value={medicationId} onChange={(event) => { setMedicationId(event.target.value); }} required><option value="">Auswählen …</option>{medicationNames.map((name) => { const med = medications.find((item) => item.name.toLowerCase() === name.toLowerCase()); return <option key={name} value={med?.id ?? ""} disabled={!med}>{name}{med ? "" : " (zuerst hinzufügen)"}</option>; })}</select>
           <div className="medication-create">{medicationNames.map((name) => <button key={name} type="button" className="secondary-button" disabled={busy || medications.some((med) => med.name.toLowerCase() === name.toLowerCase())} onClick={() => void ensureMedication(name).catch((e: unknown) => setError(e instanceof Error ? e.message : "Medikament konnte nicht angelegt werden."))}>+ {name}</button>)}</div>
@@ -381,13 +361,17 @@ export default function HealthView({ child, onBack, destination }: { child: Chil
           <button className="primary-button" disabled={busy || medications.length === 0}><Plus size={16} /> Einnahme speichern</button>
         </form>
         <div className="measurement-list"><p className="eyebrow">EINNAHMECHRONOLOGIE</p>{administrations.length ? administrations.map((entry) => <article className="measurement-row" key={entry.id}><div><strong>{medications.find((med) => med.id === entry.medication_id)?.name ?? "Medikament"} · {entry.recorded_amount ?? "—"} {entry.amount_unit ?? ""}</strong><small>{formatDate(entry.administered_at)}</small></div><div className="row-actions"><button type="button" aria-label="Gabe bearbeiten" onClick={() => void editAdministration(entry)}><Pencil size={14}/></button><button type="button" className="danger-action" aria-label="Gabe löschen" onClick={() => void deleteAdministration(entry)}><Trash2 size={14}/></button></div></article>) : <p className="intro">Noch keine Einnahmen erfasst.</p>}</div>
-      </section>
-      <section className="children-card health-card" id="notes-section">
+      </section>}
+      {destination === "fever" && <section className="children-card health-card" id="notes-section">
         <div className="section-heading"><div><p className="eyebrow">NOTIZEN & SYMPTOME</p><h2>Verlauf dokumentieren</h2></div><span className="action-icon"><ClipboardList size={19}/></span></div>
         <form className="family-form health-form" onSubmit={saveCareNote}><label htmlFor="note-title">Titel (optional)</label><input id="note-title" value={noteTitle} onChange={(event) => setNoteTitle(event.target.value)} maxLength={120} placeholder="z. B. Schlaf"/><label htmlFor="note-body">Notiz</label><textarea id="note-body" value={noteBody} onChange={(event) => setNoteBody(event.target.value)} maxLength={10000} required placeholder="Beobachtungen und Verlauf"/><button className="primary-button" disabled={busy}><Plus size={16}/> Notiz speichern</button></form>
         <div className="measurement-list"><p className="eyebrow">SYMPTOMVERLAUF</p>{symptoms.length ? symptoms.map((row) => <article className="measurement-row" key={row.id}><div><strong>{row.symptom}</strong><small>{row.severity ?? ""} · {formatDate(row.observed_at)}{row.note ? ` · ${row.note}` : ""}</small></div><div className="row-actions"><button type="button" aria-label="Symptom bearbeiten" onClick={() => void editSymptom(row)}><Pencil size={14}/></button><button type="button" className="danger-action" aria-label="Symptom löschen" onClick={() => void deleteSymptom(row)}><Trash2 size={14}/></button></div></article>) : <p className="intro">Noch keine Symptome dokumentiert.</p>}</div>
         <div className="measurement-list"><p className="eyebrow">NOTIZEN</p>{careNotes.length ? careNotes.map((row) => <article className="measurement-row note-row" key={row.id}><div><strong>{row.title ?? "Notiz"}</strong><small>{formatDate(row.recorded_at)} · {row.body}</small></div><div className="row-actions"><button type="button" aria-label="Notiz bearbeiten" onClick={() => void editNote(row)}><Pencil size={14}/></button><button type="button" className="danger-action" aria-label="Notiz löschen" onClick={() => void deleteNote(row)}><Trash2 size={14}/></button></div></article>) : <p className="intro">Noch keine Notizen.</p>}</div>
-      </section>
+      </section>}
+      {destination === "reports" && <section className="children-card health-card" id="reports-section">
+        <div className="section-heading"><div><p className="eyebrow">PDF</p><h2>Berichte</h2></div><span className="action-icon"><FileDown size={19}/></span></div>
+        {illnesses.length ? <div className="measurement-list">{illnesses.map((illness) => <article className="measurement-row" key={illness.id}><div><strong>{illness.title}</strong><small>{formatDate(illness.started_at)}{illness.ended_at ? ` – ${formatDate(illness.ended_at)}` : " · läuft"}</small></div><button type="button" className="secondary-button" onClick={() => exportIllness(illness)}><FileDown size={16}/> PDF öffnen</button></article>)}</div> : <p className="intro">Erstelle zuerst einen Krankheitsverlauf im Bereich Fieber.</p>}
+      </section>}
     </>}
     <p className="bottom-note">Deine Einträge. Deine Familie. Deine Kontrolle.</p>
   </>;

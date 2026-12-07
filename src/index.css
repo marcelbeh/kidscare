@@ -287,6 +287,26 @@ button:focus-visible { outline-color:#6498D5 !important; }
 .timer-details dd { margin:0; color:#F5F3F0; font-size:14px; font-weight:650; line-height:1.4; overflow-wrap:anywhere; }
 .dashboard-timer-note { margin:0; color:#B1BDCE; font-size:13px; line-height:1.5; }
 @media (max-width:540px) { .dashboard-timer-grid { grid-template-columns:1fr; } }
+.dashboard-family-card { margin-bottom:22px; }
+.dashboard-family-names { margin:15px 0 0; color:#D5DCE6; font-size:17px; font-weight:650; letter-spacing:-.2px; }
+.dashboard-primary-actions { margin-top:20px; }
+.dashboard-primary-actions button { min-height:82px; justify-content:center; border-color:#4B5B75; font-size:14px; }
+.dashboard-primary-actions button:first-child { color:#FFF4F2; background:#3B2730; border-color:#80515C; }
+.dashboard-primary-actions button:first-child svg { color:#FF817D; }
+.dashboard-primary-actions button:last-child { color:#F1F4FA; background:#25344B; border-color:#506684; }
+.dashboard-primary-actions button:last-child svg { color:#8BB6E6; }
+.dashboard-primary-actions button:disabled { opacity:.45; cursor:not-allowed; }
+.dashboard-empty-timers { margin:0; padding:16px 3px; color:#AFBBCB; font-size:14px; text-align:center; }
+.timer-last-dose { margin:12px 0 0; color:#BBC5D4; font-size:13px; }
+.timer-next-dose { margin:6px 0 0; color:#D6DCE5; font-size:13px; font-weight:650; }
+.timer-ibuprofen { border-color:#58608E; }
+.timer-ibuprofen .timer-countdown { color:#B7AEFF; }
+.timer-ibuprofen .timer-progress span { background:#8B80D9; }
+.timer-ibuprofen .timer-status { color:#D0C9FF; background:#302D4B; }
+.timer-ibuprofen .timer-status i { background:#8B80D9; }
+.health-child-switcher { display:flex; flex-wrap:wrap; gap:7px; margin-top:14px; }
+.health-child-switcher button { min-height:38px; padding:0 14px; border:1px solid #43516A; border-radius:999px; color:#CBD3DF; background:#182338; font-size:14px; font-weight:650; }
+.health-child-switcher button.active { border-color:#6498D5; color:#F5F3F0; background:#334158; }
 .symptom-choices label { display:flex; min-height:42px; align-items:center; gap:9px; padding:8px 10px; border:1px solid #394860; border-radius:11px; color:#E8EAF0; background:#202B40; font-size:12px; cursor:pointer; }
 .symptom-choices input { width:18px; height:18px; min-height:18px; margin:0; accent-color:#FF817D; }
 .health-form textarea,.symptom-entry-panel textarea { width:100%; min-height:88px; padding:12px; border:1px solid #43516a; border-radius:12px; color:#F5F3F0; background:#182338; font:inherit; font-size:13px; resize:vertical; color-scheme:dark; }
