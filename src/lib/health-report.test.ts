@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildHealthReportHtml } from "./health-report";
+import { buildHealthReportHtml, getHealthReportData } from "./health-report";
 import type { Tables } from "../integrations/supabase/database.types";
 
 const child = { id: "c", family_id: "f", first_name: "Mia", last_name: "Muster", date_of_birth: "2021-02-03" } as Tables<"children">;
@@ -17,6 +17,15 @@ const symptoms = [{ id: "s", family_id: "f", child_id: "c", illness_id: "i", sym
 const notes = [{ id: "n", family_id: "f", child_id: "c", illness_id: "i", title: "Verlauf", body: "Ruhig geschlafen", recorded_at: "2026-01-01T10:00:00Z" }] as Tables<"care_notes">[];
 
 describe("health PDF report", () => {
+  it("uses one illness-scoped, chronological data set for both report views", () => {
+    const report = getHealthReportData(child, illness, [reading], meds, administrations.slice().reverse(), symptoms, notes);
+    expect(report.readings.map((row) => row.id)).toEqual(["r"]);
+    expect(report.administrations.map((row) => row.id)).toEqual(["a", "b"]);
+    expect(report.symptoms.map((row) => row.id)).toEqual(["s"]);
+    expect(report.notes.map((row) => row.id)).toEqual(["n"]);
+    expect(report.medications.map((row) => row.id)).toEqual(["p", "b"]);
+  });
+
   it("includes child, illness, chronological tables, and separately colored medication markers", () => {
     const html = buildHealthReportHtml(child, illness, [reading], meds, administrations);
     expect(html).toContain("Mia Muster");
