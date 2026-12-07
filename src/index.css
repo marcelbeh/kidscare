@@ -522,7 +522,7 @@ button { min-width:44px; min-height:44px; touch-action:manipulation; }
 
 
 /* iOS standalone: keep the status-bar safe area on the same dark canvas. */
-html {
+:root {
   min-height: 100%;
   background: #111827;
   color-scheme: dark;
