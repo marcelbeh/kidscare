@@ -1,12 +1,12 @@
 {
-  "name": "FEVERLY – Fieber im Blick.",
-  "short_name": "FEVERLY",
+  "name": "LEMA – Fieber im Blick.",
+  "short_name": "LEMA",
   "lang": "de",
   "start_url": "/kidscare/",
   "display": "standalone",
-  "background_color": "#111827",
-  "theme_color": "#111827",
+  "background_color": "#101426",
+  "theme_color": "#101426",
   "icons": [
-    { "src": "feverly-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+    { "src": "lema-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
   ]
 }
