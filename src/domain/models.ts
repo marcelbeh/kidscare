@@ -12,6 +12,7 @@ export const temperatureMethodSchema = z.enum([
 export const childInputSchema = z.object({
   family_id: z.string().uuid(),
   first_name: z.string().trim().min(1).max(80),
+  avatar_key: z.enum(["fox", "mouse", "dog", "cat", "rabbit", "bear", "lion", "penguin", "raccoon"]).nullable().optional(),
   last_name: z.string().trim().max(80).nullable().optional(),
   date_of_birth: z.string().date().nullable().optional(),
   notes: z.string().max(5000).nullable().optional(),
