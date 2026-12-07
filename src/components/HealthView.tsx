@@ -54,8 +54,7 @@ export default function HealthView({ child, children, onSelectChild, onBack, des
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [medicationId, setMedicationId] = useState("");
-  const [amount, setAmount] = useState("");
-  const [amountUnit, setAmountUnit] = useState("ml");
+  const [medicationChoice, setMedicationChoice] = useState("");
   const [administeredAt, setAdministeredAt] = useState(localDateTime);
 
   useEffect(() => {
@@ -106,6 +105,8 @@ export default function HealthView({ child, children, onSelectChild, onBack, des
     return { x, y: 82 - ((row.value_celsius - min) / (max - min || 1)) * 58 };
   });
   const chartPoints = chartCoordinates.map(({ x, y }) => `${x},${y}`).join(" ");
+  const parsedTemperature = Number(temperature);
+  const displayedTemperature = temperature && Number.isFinite(parsedTemperature) ? parsedTemperature.toFixed(1) : "—";
   function exportIllness(illness: Illness) {
     const report = window.open("", "_blank");
     if (!report) { setError("Der PDF-Export wurde vom Browser blockiert. Bitte Pop-ups für LEMA erlauben."); return; }
@@ -118,7 +119,7 @@ export default function HealthView({ child, children, onSelectChild, onBack, des
     event.preventDefault(); setBusy(true); setError("");
     try {
       const value = Number(temperature);
-      if (!Number.isFinite(value) || value < 25 || value > 45) throw new Error("Bitte eine Temperatur zwischen 25 und 45 °C eingeben.");
+      if (!Number.isFinite(value) || value < 35 || value > 42) throw new Error("Bitte eine Temperatur zwischen 35 und 42 °C eingeben.");
       if (!supabase) throw new Error("Supabase ist nicht verfügbar.");
       const { error: saveError } = await supabase.from("temperature_entries").insert({ family_id: child.family_id, child_id: child.id, illness_id: activeIllness?.id ?? null, value_celsius: value, method, measured_at: new Date(measuredAt).toISOString() });
       if (saveError) throw saveError;
@@ -148,17 +149,15 @@ export default function HealthView({ child, children, onSelectChild, onBack, des
       const date = new Date(administeredAt);
       if (Number.isNaN(date.getTime())) throw new Error("Bitte einen gültigen Einnahmezeitpunkt eingeben.");
       if (date.getTime() > Date.now() + 5 * 60_000) throw new Error("Der Einnahmezeitpunkt liegt in der Zukunft. Bitte prüfen.");
-      const parsedAmount = Number(amount);
-      if (!Number.isFinite(parsedAmount) || parsedAmount <= 0 || parsedAmount > 10000) throw new Error("Bitte eine plausible Menge größer als 0 eingeben.");
       const latest = administrations.find((entry) => entry.medication_id === medication.id);
       if (latest && date.getTime() < new Date(latest.administered_at).getTime() - 5 * 60_000) throw new Error("Der Zeitpunkt liegt vor der letzten dokumentierten Einnahme dieses Medikaments.");
       if (latest && date.getTime() - new Date(latest.administered_at).getTime() < MEDICATION_MINIMUM_INTERVAL_MS) {
         const proceed = window.confirm("Der dokumentierte Abstand liegt unter dem festen Mindestabstand von 6 Stunden. Einnahme trotzdem dokumentieren?");
         if (!proceed) return;
       }
-      const { error: saveError } = await supabase.from("medication_administrations").insert({ family_id: child.family_id, child_id: child.id, medication_id: medication.id, illness_id: activeIllness?.id ?? null, administered_at: date.toISOString(), recorded_amount: parsedAmount, amount_unit: amountUnit });
+      const { error: saveError } = await supabase.from("medication_administrations").insert({ family_id: child.family_id, child_id: child.id, medication_id: medication.id, illness_id: activeIllness?.id ?? null, administered_at: date.toISOString() });
       if (saveError) throw saveError;
-      setAmount(""); await refresh();
+      await refresh();
     } catch (saveError) { setError(saveError instanceof Error ? saveError.message : "Einnahme konnte nicht gespeichert werden."); }
     finally { setBusy(false); }
   }
@@ -166,10 +165,20 @@ export default function HealthView({ child, children, onSelectChild, onBack, des
   async function ensureMedication(name: typeof medicationNames[number]) {
     if (!supabase) throw new Error("Supabase ist nicht verfügbar.");
     const existing = medications.find((item) => item.name.toLowerCase() === name.toLowerCase());
-    if (existing) { setMedicationId(existing.id); return; }
+    if (existing) { setMedicationId(existing.id); setMedicationChoice(existing.id); return; }
     const { data, error: createError } = await supabase.from("medications").insert({ family_id: child.family_id, child_id: child.id, name, active_ingredient: name }).select().single();
     if (createError) throw createError;
-    setMedicationId(data.id); await refresh();
+    setMedicationId(data.id); setMedicationChoice(data.id); await refresh();
+  }
+
+  async function handleMedicationChoice(value: string) {
+    setMedicationChoice(value);
+    if (!value) { setMedicationId(""); return; }
+    if (!value.startsWith("new:")) { setMedicationId(value); return; }
+    setMedicationId(""); setBusy(true); setError("");
+    try { await ensureMedication(value.slice(4) as typeof medicationNames[number]); }
+    catch (choiceError) { setMedicationChoice(""); setError(choiceError instanceof Error ? choiceError.message : "Medikament konnte nicht ausgewählt werden."); }
+    finally { setBusy(false); }
   }
 
   async function endIllness(illness: Illness) {
@@ -227,7 +236,7 @@ export default function HealthView({ child, children, onSelectChild, onBack, des
 
   async function editReading(row: Reading) {
     const value = window.prompt("Temperatur in °C", String(row.value_celsius)); if (value === null) return;
-    const parsed = Number(value.replace(",", ".")); if (!Number.isFinite(parsed) || parsed < 25 || parsed > 45) { setError("Bitte 25–45 °C eingeben."); return; }
+    const parsed = Number(value.replace(",", ".")); if (!Number.isFinite(parsed) || parsed < 35 || parsed > 42) { setError("Bitte 35–42 °C eingeben."); return; }
     const methodValue = window.prompt("Messmethode (ear, forehead, rectal, oral, armpit, other)", row.method); if (methodValue === null) return;
     if (!methods.some(([key]) => key === methodValue)) { setError("Bitte eine gültige Messmethode eingeben."); return; }
     const measuredAtValue = window.prompt("Zeitpunkt (ISO, z. B. 2026-12-06T18:30:00Z)", row.measured_at); if (measuredAtValue === null) return;
@@ -242,12 +251,9 @@ export default function HealthView({ child, children, onSelectChild, onBack, des
     if (deleteError) setError(deleteError.message); else await refresh();
   }
   async function editAdministration(row: Administration) {
-    const amountValue = window.prompt("Dokumentierte Menge", String(row.recorded_amount ?? "")); if (amountValue === null) return;
-    const unit = window.prompt("Einheit", row.amount_unit ?? "ml"); if (unit === null) return;
     const time = window.prompt("Einnahmezeitpunkt (ISO)", row.administered_at); if (time === null) return;
-    const parsed = Number(amountValue.replace(",", ".")); if (!Number.isFinite(parsed) || parsed <= 0) { setError("Bitte eine Menge größer 0 eingeben."); return; }
     if (Number.isNaN(new Date(time).getTime())) { setError("Bitte einen gültigen Einnahmezeitpunkt eingeben."); return; }
-    const { error: saveError } = await supabase!.from("medication_administrations").update({ recorded_amount: parsed, amount_unit: unit, administered_at: new Date(time).toISOString() }).eq("id", row.id).eq("child_id", child.id).eq("family_id", child.family_id);
+    const { error: saveError } = await supabase!.from("medication_administrations").update({ administered_at: new Date(time).toISOString() }).eq("id", row.id).eq("child_id", child.id).eq("family_id", child.family_id);
     if (saveError) setError(saveError.message); else await refresh();
   }
   async function deleteAdministration(row: Administration) {
@@ -344,7 +350,10 @@ export default function HealthView({ child, children, onSelectChild, onBack, des
         <div className="temperature-stats"><div><small>Letzter Messwert</small><strong>{readings[0] ? `${Number(readings[0].value_celsius).toFixed(1)} °C` : "—"}</strong><small>{readings[0] ? formatDate(readings[0].measured_at) : "Noch kein Eintrag"}</small></div><div><small>Höchster Messwert</small><strong>{highest ? `${Number(highest.value_celsius).toFixed(1)} °C` : "—"}</strong><small>{highest ? formatDate(highest.measured_at) : "Noch kein Eintrag"}</small></div></div>
         {chartReadings.length > 0 && <div className="temperature-chart"><div className="chart-head"><p className="eyebrow">TEMPERATURVERLAUF</p><div className="chart-filters"><button type="button" className={chartRange === "12" ? "selected" : ""} onClick={() => setChartRange("12")}>12</button><button type="button" className={chartRange === "24" ? "selected" : ""} onClick={() => setChartRange("24")}>24</button></div></div><div className="chart-scroll"><svg viewBox="0 0 100 100" role="img" aria-label="Temperaturverlauf mit Temperaturwerten, Uhrzeiten und Medikamenteneinnahmen"><defs><linearGradient id="feverFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#FF786E" stopOpacity=".34"/><stop offset="100%" stopColor="#FF786E" stopOpacity=".015"/></linearGradient></defs><line x1="5" y1="14" x2="95" y2="14"/><line x1="5" y1="48" x2="95" y2="48"/><line x1="5" y1="82" x2="95" y2="82"/><polygon className="chart-area" points={`5,82 ${chartPoints} 95,82`}/><polyline points={chartPoints}/>{chartReadings.map((row, index) => { const { x, y } = chartCoordinates[index]; const tickEvery = Math.max(1, Math.ceil(chartReadings.length / 5)); const showTime = index % tickEvery === 0 || index === chartReadings.length - 1; return <g key={row.id}><circle cx={x} cy={y} r="1.8"><title>{Number(row.value_celsius).toFixed(1)} °C · {formatDate(row.measured_at)}</title></circle><text className="chart-value" x={x} y={Math.max(9, y - 4)} textAnchor="middle">{Number(row.value_celsius).toFixed(1)}°</text>{showTime && <text className="chart-time" x={x} y="96" textAnchor="middle">{formatTime(row.measured_at)}</text>}</g>; })}{administrations.slice(0, 12).map((entry) => { const index = chartReadings.findIndex((reading) => new Date(reading.measured_at).getTime() >= new Date(entry.administered_at).getTime()); const x = index < 0 ? (new Date(entry.administered_at) < new Date(chartReadings[0].measured_at) ? 5 : 95) : chartCoordinates[index].x; return <g key={entry.id}><line className="medication-mark" x1={x} x2={x} y1="14" y2="82"/><text className="medication-mark-label" x={x} y="11" textAnchor="middle">{medications.find((med) => med.id === entry.medication_id)?.name === "Ibuprofen" ? "Ibu" : "Para"}</text></g>; })}</svg></div><p className="chart-caption">Messwerte in °C · Medikamentengaben als farbige Marker</p></div>}
         <form className="family-form health-form" onSubmit={saveReading}>
-          <p className="eyebrow">MESSWERT ERFASSEN</p><label htmlFor="temperature-value">Temperatur (°C)</label><input id="temperature-value" type="number" min="25" max="45" step="0.1" value={temperature} onChange={(event) => setTemperature(event.target.value)} placeholder="z. B. 38,2" required />
+          <p className="eyebrow">MESSWERT ERFASSEN</p><label htmlFor="temperature-value">Temperatur (°C)</label>
+          <output className="temperature-current" htmlFor="temperature-value" aria-live="polite">{displayedTemperature}<span>°C</span></output>
+          <input id="temperature-value" className="temperature-number" type="number" inputMode="decimal" min="35" max="42" step="0.1" value={temperature} onChange={(event) => setTemperature(event.target.value)} placeholder="z. B. 38,2" required />
+          <div className="temperature-slider-wrap"><label htmlFor="temperature-slider">Oder Temperatur auswählen</label><input id="temperature-slider" className="temperature-slider" type="range" min="35" max="42" step="0.1" value={Number.isFinite(parsedTemperature) ? Math.min(42, Math.max(35, parsedTemperature)) : 35} aria-valuetext={temperature ? `${displayedTemperature} Grad Celsius` : "Noch kein Wert ausgewählt"} onChange={(event) => setTemperature(Number(event.target.value).toFixed(1))}/><div className="temperature-slider-scale"><span>35,0 °C</span><span>42,0 °C</span></div></div>
           <label htmlFor="temperature-method">Messmethode</label><select id="temperature-method" value={method} onChange={(event) => setMethod(event.target.value)}>{methods.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
           <label htmlFor="temperature-date">Datum und Uhrzeit</label><input id="temperature-date" type="datetime-local" value={measuredAt} onChange={(event) => setMeasuredAt(event.target.value)} required />
           <button className="primary-button" disabled={busy}><Plus size={16} /> Messwert speichern</button>
@@ -355,13 +364,11 @@ export default function HealthView({ child, children, onSelectChild, onBack, des
         <div className="section-heading"><div><p className="eyebrow">MEDIKAMENTE</p><h2>Einnahmen dokumentieren</h2></div><span className="action-icon"><Pill size={19} /></span></div>
         <p className="medication-safety">Keine Dosierungsempfehlung. Einnahmeabstände und Höchstmengen bitte nach ärztlicher Vorgabe oder Packungsbeilage beachten.</p>
         <form className="family-form health-form" onSubmit={saveAdministration}>
-          <label htmlFor="medication-name">Medikament</label><select id="medication-name" value={medicationId} onChange={(event) => { setMedicationId(event.target.value); }} required><option value="">Auswählen …</option>{medicationNames.map((name) => { const med = medications.find((item) => item.name.toLowerCase() === name.toLowerCase()); return <option key={name} value={med?.id ?? ""} disabled={!med}>{name}{med ? "" : " (zuerst hinzufügen)"}</option>; })}</select>
-          <div className="medication-create">{medicationNames.map((name) => <button key={name} type="button" className="secondary-button" disabled={busy || medications.some((med) => med.name.toLowerCase() === name.toLowerCase())} onClick={() => void ensureMedication(name).catch((e: unknown) => setError(e instanceof Error ? e.message : "Medikament konnte nicht angelegt werden."))}>+ {name}</button>)}</div>
-          <label htmlFor="medication-amount">Menge</label><div className="amount-fields"><input id="medication-amount" type="number" min="0.001" max="10000" step="any" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="Menge" required /><select aria-label="Einheit" value={amountUnit} onChange={(event) => setAmountUnit(event.target.value)}><option>ml</option><option>mg</option><option>Tablette(n)</option><option>Zäpfchen</option><option>sonstige</option></select></div>
+          <label htmlFor="medication-name">Medikament</label><select id="medication-name" value={medicationChoice} onChange={(event) => void handleMedicationChoice(event.target.value)} required><option value="">Auswählen …</option>{medicationNames.map((name) => { const med = medications.find((item) => item.name.toLowerCase() === name.toLowerCase()); return <option key={name} value={med?.id ?? `new:${name}`} disabled={busy}>{name}</option>; })}</select>
           <label htmlFor="medication-time">Einnahmezeitpunkt</label><input id="medication-time" type="datetime-local" value={administeredAt} onChange={(event) => setAdministeredAt(event.target.value)} required />
           <button className="primary-button" disabled={busy || medications.length === 0}><Plus size={16} /> Einnahme speichern</button>
         </form>
-        <div className="measurement-list"><p className="eyebrow">EINNAHMECHRONOLOGIE</p>{administrations.length ? administrations.map((entry) => <article className="measurement-row" key={entry.id}><div><strong>{medications.find((med) => med.id === entry.medication_id)?.name ?? "Medikament"} · {entry.recorded_amount ?? "—"} {entry.amount_unit ?? ""}</strong><small>{formatDate(entry.administered_at)}</small></div><div className="row-actions"><button type="button" aria-label="Gabe bearbeiten" onClick={() => void editAdministration(entry)}><Pencil size={14}/></button><button type="button" className="danger-action" aria-label="Gabe löschen" onClick={() => void deleteAdministration(entry)}><Trash2 size={14}/></button></div></article>) : <p className="intro">Noch keine Einnahmen erfasst.</p>}</div>
+        <div className="measurement-list"><p className="eyebrow">EINNAHMECHRONOLOGIE</p>{administrations.length ? administrations.map((entry) => <article className="measurement-row" key={entry.id}><div><strong>{medications.find((med) => med.id === entry.medication_id)?.name ?? "Medikament"}</strong><small>{formatDate(entry.administered_at)}</small></div><div className="row-actions"><button type="button" aria-label="Einnahme bearbeiten" onClick={() => void editAdministration(entry)}><Pencil size={14}/></button><button type="button" className="danger-action" aria-label="Gabe löschen" onClick={() => void deleteAdministration(entry)}><Trash2 size={14}/></button></div></article>) : <p className="intro">Noch keine Einnahmen erfasst.</p>}</div>
       </section>}
       {destination === "fever" && <section className="children-card health-card" id="notes-section">
         <div className="section-heading"><div><p className="eyebrow">NOTIZEN & SYMPTOME</p><h2>Verlauf dokumentieren</h2></div><span className="action-icon"><ClipboardList size={19}/></span></div>
