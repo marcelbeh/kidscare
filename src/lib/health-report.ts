@@ -16,14 +16,20 @@ const dateTime = (value: string) => new Date(value).toLocaleString("de-DE", { da
 const day = (value: string) => new Date(value).toLocaleDateString("de-DE");
 const time = (value: string) => new Date(value).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
 
-export function buildHealthReportHtml(child: Child, illness: Illness, allReadings: Reading[], allMeds: Medication[], allAdministrations: Administration[], allSymptoms: Symptom[] = [], allNotes: CareNote[] = []) {
+export function getHealthReportData(child: Child, illness: Illness, allReadings: Reading[], medications: Medication[], allAdministrations: Administration[], allSymptoms: Symptom[] = [], allNotes: CareNote[] = []) {
   const start = new Date(illness.started_at).getTime();
   const end = illness.ended_at ? new Date(illness.ended_at).getTime() : Date.now();
-  const readings = allReadings.filter((row) => row.illness_id === illness.id && +new Date(row.measured_at) >= start && +new Date(row.measured_at) <= end).slice().sort((a, b) => +new Date(a.measured_at) - +new Date(b.measured_at));
-  const administrations = allAdministrations.filter((row) => row.illness_id === illness.id && +new Date(row.administered_at) >= start && +new Date(row.administered_at) <= end).slice().sort((a, b) => +new Date(a.administered_at) - +new Date(b.administered_at));
-  const symptoms = allSymptoms.filter((row) => row.illness_id === illness.id && +new Date(row.observed_at) >= start && +new Date(row.observed_at) <= end).slice().sort((a, b) => +new Date(a.observed_at) - +new Date(b.observed_at));
-  const notes = allNotes.filter((row) => row.illness_id === illness.id && +new Date(row.recorded_at) >= start && +new Date(row.recorded_at) <= end).slice().sort((a, b) => +new Date(a.recorded_at) - +new Date(b.recorded_at));
-  const medById = new Map(allMeds.map((med) => [med.id, med]));
+  const sortBy = <T,>(timestamp: (item: T) => string) => (a: T, b: T) => +new Date(timestamp(a)) - +new Date(timestamp(b));
+  const readings = allReadings.filter((row) => row.illness_id === illness.id && +new Date(row.measured_at) >= start && +new Date(row.measured_at) <= end).slice().sort(sortBy<Reading>((row) => row.measured_at));
+  const administrations = allAdministrations.filter((row) => row.illness_id === illness.id && +new Date(row.administered_at) >= start && +new Date(row.administered_at) <= end).slice().sort(sortBy<Administration>((row) => row.administered_at));
+  const symptoms = allSymptoms.filter((row) => row.illness_id === illness.id && +new Date(row.observed_at) >= start && +new Date(row.observed_at) <= end).slice().sort(sortBy<Symptom>((row) => row.observed_at));
+  const notes = allNotes.filter((row) => row.illness_id === illness.id && +new Date(row.recorded_at) >= start && +new Date(row.recorded_at) <= end).slice().sort(sortBy<CareNote>((row) => row.recorded_at));
+  return { child, illness, start, end, readings, medications, administrations, symptoms, notes };
+}
+
+export function buildHealthReportHtml(child: Child, illness: Illness, allReadings: Reading[], allMeds: Medication[], allAdministrations: Administration[], allSymptoms: Symptom[] = [], allNotes: CareNote[] = []) {
+  const { start, end, readings, medications: medicationsInReport, administrations, symptoms, notes } = getHealthReportData(child, illness, allReadings, allMeds, allAdministrations, allSymptoms, allNotes);
+  const medById = new Map(medicationsInReport.map((med) => [med.id, med]));
   const temps = readings.map((row) => Number(row.value_celsius));
   const min = Math.min(35, ...temps), max = Math.max(40, ...temps);
   const span = Math.max(1, end - start);
