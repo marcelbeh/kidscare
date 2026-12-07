@@ -6,6 +6,8 @@ import { createChild, getSyncStatusForCurrentUser, listChildren, syncPendingChil
 import type { SyncStatusSummary } from "../domain/sync-status";
 import { supabase } from "../lib/supabase";
 import { formatTimerCountdown, getMedicationTimer, MEDICATION_MINIMUM_INTERVAL_MS } from "../domain/medication-timer";
+import BrandMark from "./BrandMark";
+import { FoxAvatar, FoxPair, foxToneForChild } from "./FoxAvatar";
 import HealthView from "./HealthView";
 
 type ChildRecord = Tables<"children">;
@@ -247,9 +249,9 @@ export default function FamilySetup() {
   return (
     <main className="app-shell">
       <header className="topbar">
-        <a className="brand" href="/" aria-label="FEVERLY Startseite">
-          <span className="brand-mark"><span className="brand-heart">♥</span></span>
-          <span>FEVERLY</span>
+        <a className="brand" href={import.meta.env.BASE_URL} aria-label="LEMA Startseite">
+          <BrandMark />
+          <span className="brand-copy"><strong>LEMA</strong><small>Fieber im Blick</small></span>
         </a>
         <button className="signout-button" onClick={handleSignOut}>
           <LogOut size={15} /> Abmelden
@@ -259,18 +261,19 @@ export default function FamilySetup() {
       {selectedChild ? (
         <HealthView key={selectedChild.id} child={selectedChild} children={children} onSelectChild={setSelectedChild} onBack={() => { setSelectedChild(null); setActiveDestination("children"); }} destination={activeDestination === "home" || activeDestination === "children" ? "fever" : activeDestination} />
       ) : <section className="welcome">
-        <p className="eyebrow">{activeDestination === "home" ? "GUTEN ABEND" : activeDestination === "children" ? "FAMILIE" : activeDestination === "fever" ? "GESUNDHEIT" : activeDestination === "medications" ? "VERLAUF" : "ÜBERSICHT"}</p>
-        <h1>{activeDestination === "home" ? "Alles im Blick." : activeDestination === "children" ? "Kinderprofile" : activeDestination === "fever" ? "Fieber" : activeDestination === "medications" ? "Medikamente" : "Berichte"}</h1>
-        {activeDestination === "home" && <p className="intro">Eure Familienübersicht für heute.</p>}
+        {activeDestination === "home" ? <div className="dashboard-welcome"><div><p className="eyebrow">FIEBER IM BLICK</p><h1>Hallo 👋</h1><p className="intro">Alles im Blick für {children.length ? children.map((child) => child.first_name).join(" und ") : "eure Familie"}.</p></div><FoxPair className="welcome-foxes"/></div> : <>
+          <p className="eyebrow">{activeDestination === "children" ? "FAMILIE" : activeDestination === "fever" ? "GESUNDHEIT" : activeDestination === "medications" ? "VERLAUF" : "ÜBERSICHT"}</p>
+          <h1>{activeDestination === "children" ? "Kinderprofile" : activeDestination === "fever" ? "Fieber" : activeDestination === "medications" ? "Medikamente" : "Berichte"}</h1>
+        </>}
       </section>}
 
       {!online && !selectedChild && activeDestination === "home" && <p className="sync-note" role="status">Offline · gespeicherte Kinderprofile bleiben verfügbar.</p>}
 
       {!selectedChild && activeDestination === "home" && (loading ? <section className="children-card"><p className="intro">Familien werden geladen …</p></section> : <>
         <section className="children-card dashboard-family-card">
-          <div className="section-heading"><div><p className="eyebrow">FAMILIE</p><h2>{families.find((family) => family.id === selectedFamilyId)?.name ?? "Willkommen bei FEVERLY"}</h2></div><span className="privacy-pill"><Users size={14}/>{children.length} {children.length === 1 ? "Kind" : "Kinder"}</span></div>
+          <div className="section-heading"><div><p className="eyebrow">FAMILIE</p><h2>{families.find((family) => family.id === selectedFamilyId)?.name ?? "Willkommen bei LEMA"}</h2></div><span className="privacy-pill"><Users size={14}/>{children.length} {children.length === 1 ? "Kind" : "Kinder"}</span></div>
           {families.length > 1 && <div className="family-switcher">{families.map((family) => <button key={family.id} className={family.id === selectedFamilyId ? "family-chip active" : "family-chip"} onClick={() => selectFamily(family.id)} type="button">{family.name}</button>)}</div>}
-          {families.length === 0 ? <p className="dashboard-family-names">Richte im Bereich „Kinder“ euren Familienbereich ein.</p> : <p className="dashboard-family-names">{childrenLoading ? "Kinderprofile werden geladen …" : children.length ? children.map((child) => child.first_name).join(" · ") : "Noch keine Kinderprofile"}</p>}
+          {families.length === 0 ? <p className="dashboard-family-names">Richte im Bereich „Kinder“ euren Familienbereich ein.</p> : <div className="dashboard-family-kids">{childrenLoading ? <p className="dashboard-family-names">Kinderprofile werden geladen …</p> : children.length ? children.map((child) => <span className="dashboard-kid" key={child.id}><FoxAvatar tone={foxToneForChild(child.first_name)}/>{child.first_name}</span>) : <p className="dashboard-family-names">Noch keine Kinderprofile</p>}</div>}
           <div className="dashboard-actions dashboard-primary-actions">
             <button type="button" disabled={!children.length} onClick={() => navigate("fever")}><Thermometer size={21}/><span>Messwert hinzufügen</span></button>
             <button type="button" disabled={!children.length} onClick={() => navigate("medications")}><Pill size={21}/><span>Medikamenteneinnahme</span></button>
@@ -281,7 +284,7 @@ export default function FamilySetup() {
           <div className="section-heading"><div><p className="eyebrow">LIVE</p><h2>Laufende Timer</h2></div></div>
           <div className="dashboard-timer-grid">{runningTimers.map(({ child, name, timer }) => <article className={`dashboard-timer-card timer-waiting timer-${name.toLowerCase()}`} key={`${child.id}-${name}`}>
             <div className="dashboard-timer-head"><h4>{name}</h4><span className="timer-status"><i aria-hidden="true"/>Läuft</span></div>
-            <p className="timer-child-label">{child.first_name}</p>
+            <p className="timer-child-label"><FoxAvatar tone={foxToneForChild(child.first_name)}/>{child.first_name}</p>
             <strong className="timer-countdown">{formatTimerCountdown(timer.remainingMs)}</strong>
             <div className="timer-progress" role="progressbar" aria-label={`6-Stunden-Timer ${name} für ${child.first_name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(timer.progress * 100)}><span style={{ width: `${timer.progress * 100}%` }}/></div>
             {timer.lastTakenAt && <p className="timer-last-dose">Letzte Einnahme · {dashboardDate(timer.lastTakenAt)}</p>}
@@ -298,7 +301,7 @@ export default function FamilySetup() {
           <div className="section-heading"><div><p className="eyebrow">FAMILIENBEREICH</p><h2>{families.find((family) => family.id === selectedFamilyId)?.name}</h2></div><span className="privacy-pill"><Users size={13}/>{families.length} {families.length === 1 ? "Familie" : "Familien"}</span></div>
           {families.length > 1 && <div className="family-switcher">{families.map((family) => <button key={family.id} className={family.id === selectedFamilyId ? "family-chip active" : "family-chip"} onClick={() => selectFamily(family.id)} type="button">{family.name}</button>)}</div>}
           <div className="section-heading child-heading"><div><p className="eyebrow">KINDERPROFILE</p><h2>{children.length} {children.length === 1 ? "Profil" : "Profile"}</h2></div><span className="action-icon"><UserRound size={18}/></span></div>
-          {childrenLoading ? <p className="intro">Profile werden geladen …</p> : children.length === 0 ? <p className="intro">Lege das erste Kinderprofil an.</p> : <div className="family-list">{children.map((child) => <button className="family-row family-row-button" key={child.id} type="button" onClick={() => { setActiveDestination("fever"); setSelectedChild(child); }} aria-label={`Gesundheitsbereich für ${child.first_name} öffnen`}><span className="action-icon"><UserRound size={19}/></span><span className="dashboard-child-copy"><strong>{child.first_name} {child.last_name ?? ""}</strong><small>{child.date_of_birth ? `Geboren am ${new Date(child.date_of_birth + "T12:00:00").toLocaleDateString("de-DE")}` : "Geburtsdatum nicht hinterlegt"}</small></span><span className="action-arrow" aria-hidden="true">›</span></button>)}</div>}
+          {childrenLoading ? <p className="intro">Profile werden geladen …</p> : children.length === 0 ? <p className="intro">Lege das erste Kinderprofil an.</p> : <div className="family-list">{children.map((child) => <button className="family-row family-row-button" key={child.id} type="button" onClick={() => { setActiveDestination("fever"); setSelectedChild(child); }} aria-label={`Gesundheitsbereich für ${child.first_name} öffnen`}><FoxAvatar className="child-fox-avatar" tone={foxToneForChild(child.first_name)}/><span className="dashboard-child-copy"><strong>{child.first_name} {child.last_name ?? ""}</strong><small>{child.date_of_birth ? `Geboren am ${new Date(child.date_of_birth + "T12:00:00").toLocaleDateString("de-DE")}` : "Geburtsdatum nicht hinterlegt"}</small></span><span className="action-arrow" aria-hidden="true">›</span></button>)}</div>}
           <form className="family-form child-form" onSubmit={handleCreateChild}><p className="eyebrow">KIND HINZUFÜGEN</p><label htmlFor="child-first-name">Vorname</label><input id="child-first-name" value={firstName} onChange={(event) => setFirstName(event.target.value)} maxLength={80} required/><label htmlFor="child-last-name">Nachname (optional)</label><input id="child-last-name" value={lastName} onChange={(event) => setLastName(event.target.value)} maxLength={80}/><label htmlFor="child-dob">Geburtsdatum (optional)</label><input id="child-dob" type="date" value={dateOfBirth} onChange={(event) => setDateOfBirth(event.target.value)}/><button className="primary-button" type="submit" disabled={busy || !selectedFamilyId}><Plus size={17}/>{busy ? "Wird gespeichert …" : "Kinderprofil anlegen"}</button></form>
         </>}
         {notice && <p className="success-message" role="status">{notice}</p>}
