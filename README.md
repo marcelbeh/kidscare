@@ -1,11 +1,11 @@
-# KidsCare
+# LEMA – Fieber im Blick.
 
 A privacy-first, offline-capable family health record for children.
 
 ## Product principles
 - Record keeping, not diagnosis or treatment advice.
 - Temperature values are stored with their original measurement method; methods are never auto-converted.
-- Medication records document what a caregiver entered or recorded. The app does not calculate doses, recommend intervals, or suggest alternating medicines.
+- Medication records document caregiver entries. LEMA shows a fixed six-hour countdown and makes no dose or intake recommendation.
 - Offline-first data entry with an explicit sync queue and visible sync state.
 - Family data is protected by Supabase Auth and row-level security.
 - No analytics, advertising, or third-party AI.
@@ -16,7 +16,7 @@ React, TypeScript, Vite, Tailwind CSS, shadcn/ui, Supabase, Dexie, React Hook Fo
 ## Supabase
 Project: `kitalono-lite` (EU Central / Frankfurt).
 
-The previous Kitalino application schema was removed. KidsCare now has its own schema, created through the SQL migrations in `supabase/migrations`. The current core tables cover families, family membership, children, weight records, illness episodes, temperature records, symptoms, medication records, medication administration history and care notes.
+The previous Kitalino application schema was removed. LEMA uses its own schema, created through the SQL migrations in `supabase/migrations`. The current core tables cover families, family membership, children, weight records, illness episodes, temperature records, symptoms, medication records, medication administration history and care notes.
 
 All application tables in the exposed `public` schema have RLS enabled. Family access is checked through narrowly scoped helper functions in the non-exposed `private` schema. The browser uses only the public anon/publishable key; never expose a service-role or secret key.
 
