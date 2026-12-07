@@ -1,13 +1,14 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { LogOut, Plus, Users, UserRound, RefreshCw, House, Thermometer, Pill, FileText } from "lucide-react";
+import { LogOut, Plus, Users, UserRound, RefreshCw, House, Thermometer, Pill, FileText, Pencil } from "lucide-react";
 import type { Tables } from "../integrations/supabase/database.types";
 import { createFamily, listMyFamilies, type FamilySummary } from "../lib/family-repository";
-import { createChild, getSyncStatusForCurrentUser, listChildren, syncPendingChildren } from "../lib/child-repository";
+import { createChild, getSyncStatusForCurrentUser, listChildren, syncPendingChildren, updateChildAvatar } from "../lib/child-repository";
 import type { SyncStatusSummary } from "../domain/sync-status";
 import { supabase } from "../lib/supabase";
 import { formatTimerCountdown, getMedicationTimer, MEDICATION_MINIMUM_INTERVAL_MS } from "../domain/medication-timer";
 import BrandMark from "./BrandMark";
-import { ChildAvatar, FamilyMascots, mascotForChild } from "./FoxAvatar";
+import { AvatarPicker, ChildAvatar, FamilyMascots } from "./FoxAvatar";
+import { childAvatarFor, defaultChildAvatar, type ChildAvatarKey } from "../domain/child-avatar";
 import HealthView from "./HealthView";
 
 type ChildRecord = Tables<"children">;
@@ -34,6 +35,8 @@ export default function FamilySetup() {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [dateOfBirth, setDateOfBirth] = useState("");
+  const [newAvatarKey, setNewAvatarKey] = useState<ChildAvatarKey | null>(null);
+  const [editingAvatarChildId, setEditingAvatarChildId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [childrenLoading, setChildrenLoading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -220,12 +223,14 @@ export default function FamilySetup() {
       const result = await createChild({
         family_id: selectedFamilyId,
         first_name: firstName,
+        avatar_key: newAvatarKey ?? defaultChildAvatar(firstName),
         last_name: lastName || null,
         date_of_birth: dateOfBirth || null,
       });
       setFirstName("");
       setLastName("");
       setDateOfBirth("");
+      setNewAvatarKey(null);
       setChildren((current) => [...current, result.child].sort((a, b) => a.first_name.localeCompare(b.first_name)));
       setNotice(result.synced
         ? "Profil gespeichert."
@@ -237,6 +242,21 @@ export default function FamilySetup() {
       setSyncStatus(await getSyncStatusForCurrentUser());
     } catch {
       setError("Das Kinderprofil konnte nicht gespeichert werden. Bitte Eingaben prüfen und erneut versuchen.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleAvatarChange(child: ChildRecord, avatarKey: ChildAvatarKey) {
+    setBusy(true);
+    setError("");
+    try {
+      const updated = await updateChildAvatar(child, avatarKey);
+      setChildren((current) => current.map((item) => item.id === child.id ? updated : item));
+      setEditingAvatarChildId(null);
+      setNotice(`Avatar für ${child.first_name} gespeichert.`);
+    } catch (avatarError) {
+      setError(avatarError instanceof Error ? avatarError.message : "Das Tier-Avatar konnte nicht gespeichert werden.");
     } finally {
       setBusy(false);
     }
@@ -261,7 +281,7 @@ export default function FamilySetup() {
       {selectedChild ? (
         <HealthView key={selectedChild.id} child={selectedChild} children={children} onSelectChild={setSelectedChild} onBack={() => { setSelectedChild(null); setActiveDestination("children"); }} destination={activeDestination === "home" || activeDestination === "children" ? "fever" : activeDestination} />
       ) : <section className="welcome">
-        {activeDestination === "home" ? <div className="dashboard-welcome"><div><p className="eyebrow">FIEBER IM BLICK</p><h1>Hallo 👋</h1><p className="intro">Alles im Blick für {children.length ? children.map((child) => child.first_name).join(" und ") : "eure Familie"}.</p></div><FamilyMascots className="welcome-foxes"/></div> : <>
+        {activeDestination === "home" ? <div className="dashboard-welcome"><div><p className="eyebrow">FIEBER IM BLICK</p><h1>Hallo 👋</h1><p className="intro">Alles im Blick für {children.length ? children.map((child) => child.first_name).join(" und ") : "eure Familie"}.</p></div><FamilyMascots className="welcome-foxes" firstTone={children[0] ? childAvatarFor(children[0]) : "fox"} secondTone={children[1] ? childAvatarFor(children[1]) : "mouse"}/></div> : <>
           <p className="eyebrow">{activeDestination === "children" ? "FAMILIE" : activeDestination === "fever" ? "GESUNDHEIT" : activeDestination === "medications" ? "VERLAUF" : "ÜBERSICHT"}</p>
           <h1>{activeDestination === "children" ? "Kinderprofile" : activeDestination === "fever" ? "Fieber" : activeDestination === "medications" ? "Medikamente" : "Berichte"}</h1>
         </>}
@@ -273,7 +293,7 @@ export default function FamilySetup() {
         <section className="children-card dashboard-family-card">
           <div className="section-heading"><div><p className="eyebrow">FAMILIE</p><h2>{families.find((family) => family.id === selectedFamilyId)?.name ?? "Willkommen bei LEMA"}</h2></div><span className="privacy-pill"><Users size={14}/>{children.length} {children.length === 1 ? "Kind" : "Kinder"}</span></div>
           {families.length > 1 && <div className="family-switcher">{families.map((family) => <button key={family.id} className={family.id === selectedFamilyId ? "family-chip active" : "family-chip"} onClick={() => selectFamily(family.id)} type="button">{family.name}</button>)}</div>}
-          {families.length === 0 ? <p className="dashboard-family-names">Richte im Bereich „Kinder“ euren Familienbereich ein.</p> : <div className="dashboard-family-kids">{childrenLoading ? <p className="dashboard-family-names">Kinderprofile werden geladen …</p> : children.length ? children.map((child) => <span className="dashboard-kid" key={child.id}><ChildAvatar tone={mascotForChild(child.first_name)}/>{child.first_name}</span>) : <p className="dashboard-family-names">Noch keine Kinderprofile</p>}</div>}
+          {families.length === 0 ? <p className="dashboard-family-names">Richte im Bereich „Kinder“ euren Familienbereich ein.</p> : <div className="dashboard-family-kids">{childrenLoading ? <p className="dashboard-family-names">Kinderprofile werden geladen …</p> : children.length ? children.map((child) => <span className="dashboard-kid" key={child.id}><ChildAvatar tone={childAvatarFor(child)}/>{child.first_name}</span>) : <p className="dashboard-family-names">Noch keine Kinderprofile</p>}</div>}
           <div className="dashboard-actions dashboard-primary-actions">
             <button type="button" disabled={!children.length} onClick={() => navigate("fever")}><Thermometer size={21}/><span>Messwert hinzufügen</span></button>
             <button type="button" disabled={!children.length} onClick={() => navigate("medications")}><Pill size={21}/><span>Medikamenteneinnahme</span></button>
@@ -284,7 +304,7 @@ export default function FamilySetup() {
           <div className="section-heading"><div><p className="eyebrow">LIVE</p><h2>Laufende Timer</h2></div></div>
           <div className="dashboard-timer-grid">{runningTimers.map(({ child, name, timer }) => <article className={`dashboard-timer-card timer-waiting timer-${name.toLowerCase()}`} key={`${child.id}-${name}`}>
             <div className="dashboard-timer-head"><h4>{name}</h4><span className="timer-status"><i aria-hidden="true"/>Läuft</span></div>
-            <p className="timer-child-label"><ChildAvatar tone={mascotForChild(child.first_name)}/>{child.first_name}</p>
+            <p className="timer-child-label"><ChildAvatar tone={childAvatarFor(child)}/>{child.first_name}</p>
             <strong className="timer-countdown">{formatTimerCountdown(timer.remainingMs)}</strong>
             <div className="timer-progress" role="progressbar" aria-label={`6-Stunden-Timer ${name} für ${child.first_name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(timer.progress * 100)}><span style={{ width: `${timer.progress * 100}%` }}/></div>
             {timer.lastTakenAt && <p className="timer-last-dose">Letzte Einnahme · {dashboardDate(timer.lastTakenAt)}</p>}
@@ -301,8 +321,12 @@ export default function FamilySetup() {
           <div className="section-heading"><div><p className="eyebrow">FAMILIENBEREICH</p><h2>{families.find((family) => family.id === selectedFamilyId)?.name}</h2></div><span className="privacy-pill"><Users size={13}/>{families.length} {families.length === 1 ? "Familie" : "Familien"}</span></div>
           {families.length > 1 && <div className="family-switcher">{families.map((family) => <button key={family.id} className={family.id === selectedFamilyId ? "family-chip active" : "family-chip"} onClick={() => selectFamily(family.id)} type="button">{family.name}</button>)}</div>}
           <div className="section-heading child-heading"><div><p className="eyebrow">KINDERPROFILE</p><h2>{children.length} {children.length === 1 ? "Profil" : "Profile"}</h2></div><span className="action-icon"><UserRound size={18}/></span></div>
-          {childrenLoading ? <p className="intro">Profile werden geladen …</p> : children.length === 0 ? <p className="intro">Lege das erste Kinderprofil an.</p> : <div className="family-list">{children.map((child) => <button className="family-row family-row-button" key={child.id} type="button" onClick={() => { setActiveDestination("fever"); setSelectedChild(child); }} aria-label={`Gesundheitsbereich für ${child.first_name} öffnen`}><ChildAvatar className="child-mascot-avatar" tone={mascotForChild(child.first_name)}/><span className="dashboard-child-copy"><strong>{child.first_name} {child.last_name ?? ""}</strong><small>{child.date_of_birth ? `Geboren am ${new Date(child.date_of_birth + "T12:00:00").toLocaleDateString("de-DE")}` : "Geburtsdatum nicht hinterlegt"}</small></span><span className="action-arrow" aria-hidden="true">›</span></button>)}</div>}
-          <form className="family-form child-form" onSubmit={handleCreateChild}><p className="eyebrow">KIND HINZUFÜGEN</p><label htmlFor="child-first-name">Vorname</label><input id="child-first-name" value={firstName} onChange={(event) => setFirstName(event.target.value)} maxLength={80} required/><label htmlFor="child-last-name">Nachname (optional)</label><input id="child-last-name" value={lastName} onChange={(event) => setLastName(event.target.value)} maxLength={80}/><label htmlFor="child-dob">Geburtsdatum (optional)</label><input id="child-dob" type="date" value={dateOfBirth} onChange={(event) => setDateOfBirth(event.target.value)}/><button className="primary-button" type="submit" disabled={busy || !selectedFamilyId}><Plus size={17}/>{busy ? "Wird gespeichert …" : "Kinderprofil anlegen"}</button></form>
+          {childrenLoading ? <p className="intro">Profile werden geladen …</p> : children.length === 0 ? <p className="intro">Lege das erste Kinderprofil an.</p> : <div className="family-list">{children.map((child) => <article className="family-row child-profile-row" key={child.id}>
+            <button className="family-row-button child-profile-open" type="button" onClick={() => { setActiveDestination("fever"); setSelectedChild(child); }} aria-label={`Gesundheitsbereich für ${child.first_name} öffnen`}><ChildAvatar className="child-mascot-avatar" tone={childAvatarFor(child)}/><span className="dashboard-child-copy"><strong>{child.first_name} {child.last_name ?? ""}</strong><small>{child.date_of_birth ? `Geboren am ${new Date(child.date_of_birth + "T12:00:00").toLocaleDateString("de-DE")}` : "Geburtsdatum nicht hinterlegt"}</small></span><span className="action-arrow" aria-hidden="true">›</span></button>
+            <button className="avatar-edit-button" type="button" aria-expanded={editingAvatarChildId === child.id} onClick={() => setEditingAvatarChildId(editingAvatarChildId === child.id ? null : child.id)}><Pencil size={14}/> Avatar</button>
+            {editingAvatarChildId === child.id && <div className="profile-avatar-edit"><p className="eyebrow">TIER-AVATAR FÜR {child.first_name.toLocaleUpperCase("de-DE")}</p><AvatarPicker selected={childAvatarFor(child)} label={`Tier-Avatar für ${child.first_name} auswählen`} disabled={busy || !online} onSelect={(avatarKey) => void handleAvatarChange(child, avatarKey)}/></div>}
+          </article>)}</div>}
+          <form className="family-form child-form" onSubmit={handleCreateChild}><p className="eyebrow">KIND HINZUFÜGEN</p><label htmlFor="child-first-name">Vorname</label><input id="child-first-name" value={firstName} onChange={(event) => setFirstName(event.target.value)} maxLength={80} required/><label htmlFor="child-last-name">Nachname (optional)</label><input id="child-last-name" value={lastName} onChange={(event) => setLastName(event.target.value)} maxLength={80}/><label htmlFor="child-dob">Geburtsdatum (optional)</label><input id="child-dob" type="date" value={dateOfBirth} onChange={(event) => setDateOfBirth(event.target.value)}/><p className="avatar-picker-label">Tier-Avatar</p><AvatarPicker selected={newAvatarKey ?? defaultChildAvatar(firstName)} onSelect={setNewAvatarKey}/><button className="primary-button" type="submit" disabled={busy || !selectedFamilyId}><Plus size={17}/>{busy ? "Wird gespeichert …" : "Kinderprofil anlegen"}</button></form>
         </>}
         {notice && <p className="success-message" role="status">{notice}</p>}
         {syncStatus.pending > 0 && <p className="sync-note" role="status"><RefreshCw size={13}/>{syncStatus.pending} {syncStatus.pending === 1 ? "Eintrag wartet" : "Einträge warten"} auf Synchronisierung.</p>}
