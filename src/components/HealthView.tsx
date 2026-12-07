@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { ArrowLeft, Plus, Thermometer, Activity, Pill, FileDown, Pencil, Trash2, ClipboardList } from "lucide-react";
+import { ArrowLeft, Plus, Thermometer, Activity, Pill, FileDown, Pencil, Trash2, ClipboardList, Monitor, ChevronRight } from "lucide-react";
 import type { Tables } from "../integrations/supabase/database.types";
 import { supabase } from "../lib/supabase";
 import { buildHealthReportHtml } from "../lib/health-report";
 import { MEDICATION_MINIMUM_INTERVAL_MS } from "../domain/medication-timer";
-import { FoxAvatar, foxToneForChild } from "./FoxAvatar";
+import { ChildAvatar, FamilyMascots, mascotForChild } from "./FoxAvatar";
+import HealthReportView from "./HealthReportView";
 
 type Child = Tables<"children">;
 type Reading = Tables<"temperature_entries">;
@@ -56,6 +57,11 @@ export default function HealthView({ child, children, onSelectChild, onBack, des
   const [medicationId, setMedicationId] = useState("");
   const [medicationChoice, setMedicationChoice] = useState("");
   const [administeredAt, setAdministeredAt] = useState(localDateTime);
+  const [webReportIllnessId, setWebReportIllnessId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (destination !== "reports") setWebReportIllnessId(null);
+  }, [destination]);
 
   useEffect(() => {
     const targetId = destination === "fever" ? "fever-section" : destination === "medications" ? "medications-section" : destination === "reports" ? "reports-section" : null;
@@ -90,6 +96,7 @@ export default function HealthView({ child, children, onSelectChild, onBack, des
   }, [refresh]);
 
   const activeIllness = illnesses.find((illness) => !illness.ended_at);
+  const webReportIllness = destination === "reports" ? illnesses.find((illness) => illness.id === webReportIllnessId) ?? null : null;
   useEffect(() => {
     const activeSymptoms = activeIllness ? symptoms.filter((row) => row.illness_id === activeIllness.id).map((row) => row.symptom) : [];
     setSelectedSymptoms(activeSymptoms.filter((value) => symptomOptions.includes(value)));
@@ -326,11 +333,11 @@ export default function HealthView({ child, children, onSelectChild, onBack, des
   return <>
     <section className="welcome health-welcome">
       <button className="back-button" onClick={onBack} type="button"><ArrowLeft size={16} /> Kinderprofile</button>
-      <p className="eyebrow">{destination === "fever" ? "FIEBER & VERLAUF" : destination === "medications" ? "MEDIKAMENTE" : "BERICHTE"}</p><h1>{child.first_name} {child.last_name ?? ""}</h1>
-      <div className="health-child-switcher" role="group" aria-label="Kind auswählen">{children.map((item) => <button key={item.id} type="button" className={item.id === child.id ? "active" : ""} onClick={() => onSelectChild(item)} aria-pressed={item.id === child.id}><FoxAvatar tone={foxToneForChild(item.first_name)}/>{item.first_name}</button>)}</div>
+      <p className="eyebrow">{webReportIllness ? "KRANKHEITSBERICHT" : destination === "fever" ? "FIEBER & VERLAUF" : destination === "medications" ? "MEDIKAMENTE" : "BERICHTE"}</p><h1>{webReportIllness?.title ?? `${child.first_name} ${child.last_name ?? ""}`}</h1>
+      <div className="health-child-switcher" role="group" aria-label="Kind auswählen">{children.map((item) => <button key={item.id} type="button" className={item.id === child.id ? "active" : ""} onClick={() => onSelectChild(item)} aria-pressed={item.id === child.id}><ChildAvatar tone={mascotForChild(item.first_name)}/>{item.first_name}</button>)}</div>
     </section>
     {error && <p className="auth-message" role="alert">{error}</p>}
-    {loading ? <section className="children-card"><p className="intro">Gesundheitsdaten werden geladen …</p></section> : <>
+    {loading ? <section className="children-card"><p className="intro">Gesundheitsdaten werden geladen …</p></section> : webReportIllness ? <HealthReportView child={child} illness={webReportIllness} readings={readings} medications={medications} administrations={administrations} symptoms={symptoms} notes={careNotes} onBack={() => setWebReportIllnessId(null)} onDownload={() => exportIllness(webReportIllness)} /> : <>
       {destination === "fever" && <section className="children-card health-card" id="illness-section">
         <div className="section-heading"><div><p className="eyebrow">ERKRANKUNG</p><h2>{activeIllness ? activeIllness.title : "Keine aktive Erkrankung"}</h2></div><span className="action-icon"><Activity size={19} /></span></div>
         {activeIllness ? <div className="illness-active"><span>Seit {formatDate(activeIllness.started_at)}</span><button type="button" className="secondary-button" onClick={() => exportIllness(activeIllness)}><FileDown size={16} /> PDF exportieren</button><button type="button" className="secondary-button" onClick={() => void editIllness(activeIllness)}><Pencil size={14}/> Bearbeiten</button><button type="button" className="secondary-button" disabled={busy} onClick={() => void endIllness(activeIllness)}>Erkrankung beenden</button><button type="button" className="danger-button" disabled={busy} onClick={() => void deleteIllness(activeIllness)}><Trash2 size={14}/> Löschen</button></div> : <form className="family-form health-form" onSubmit={startIllness}>
@@ -376,10 +383,18 @@ export default function HealthView({ child, children, onSelectChild, onBack, des
         <div className="measurement-list"><p className="eyebrow">SYMPTOMVERLAUF</p>{symptoms.length ? symptoms.map((row) => <article className="measurement-row" key={row.id}><div><strong>{row.symptom}</strong><small>{row.severity ?? ""} · {formatDate(row.observed_at)}{row.note ? ` · ${row.note}` : ""}</small></div><div className="row-actions"><button type="button" aria-label="Symptom bearbeiten" onClick={() => void editSymptom(row)}><Pencil size={14}/></button><button type="button" className="danger-action" aria-label="Symptom löschen" onClick={() => void deleteSymptom(row)}><Trash2 size={14}/></button></div></article>) : <p className="intro">Noch keine Symptome dokumentiert.</p>}</div>
         <div className="measurement-list"><p className="eyebrow">NOTIZEN</p>{careNotes.length ? careNotes.map((row) => <article className="measurement-row note-row" key={row.id}><div><strong>{row.title ?? "Notiz"}</strong><small>{formatDate(row.recorded_at)} · {row.body}</small></div><div className="row-actions"><button type="button" aria-label="Notiz bearbeiten" onClick={() => void editNote(row)}><Pencil size={14}/></button><button type="button" className="danger-action" aria-label="Notiz löschen" onClick={() => void deleteNote(row)}><Trash2 size={14}/></button></div></article>) : <p className="intro">Noch keine Notizen.</p>}</div>
       </section>}
-      {destination === "reports" && <section className="children-card health-card" id="reports-section">
-        <div className="section-heading"><div><p className="eyebrow">PDF</p><h2>Berichte</h2></div><span className="action-icon"><FileDown size={19}/></span></div>
-        {illnesses.length ? <div className="measurement-list">{illnesses.map((illness) => <article className="measurement-row" key={illness.id}><div><strong>{illness.title}</strong><small>{formatDate(illness.started_at)}{illness.ended_at ? ` – ${formatDate(illness.ended_at)}` : " · läuft"}</small></div><button type="button" className="secondary-button" onClick={() => exportIllness(illness)}><FileDown size={16}/> PDF öffnen</button></article>)}</div> : <p className="intro">Erstelle zuerst einen Krankheitsverlauf im Bereich Fieber.</p>}
-      </section>}
+      {destination === "reports" && <>
+        <section className="children-card report-hub" id="reports-section">
+          <FamilyMascots className="report-hub-mascots"/>
+          <p className="eyebrow">ALLE ERKRANKUNGSDATEN</p><h2>Krankheitsbericht</h2>
+          <p className="intro">Messwerte, Temperaturverlauf, Symptome, Medikamente und Notizen. In der App ansehen oder als PDF herunterladen.</p>
+        </section>
+        {illnesses.length ? illnesses.map((illness) => <article className="children-card report-entry" key={illness.id}>
+          <div className="report-entry-heading"><div><p className="eyebrow">{illness.ended_at ? "ABGESCHLOSSEN" : "AKTUELL"}</p><h3>{illness.title}</h3><small>{formatDate(illness.started_at)}{illness.ended_at ? ` – ${formatDate(illness.ended_at)}` : " · läuft"}</small></div><span className="action-icon"><FileDown size={18}/></span></div>
+          <button type="button" className="primary-button report-action" onClick={() => setWebReportIllnessId(illness.id)}><Monitor size={18}/> Bericht in der App anzeigen<ChevronRight size={17}/></button>
+          <button type="button" className="secondary-button report-action" onClick={() => exportIllness(illness)}><FileDown size={18}/> PDF herunterladen<ChevronRight size={17}/></button>
+        </article>) : <section className="children-card report-empty-card"><p className="intro">Erstelle zuerst im Bereich „Fieber“ einen Krankheitsverlauf.</p></section>}
+      </>}
     </>}
     <p className="bottom-note">Deine Einträge. Deine Familie. Deine Kontrolle.</p>
   </>;
