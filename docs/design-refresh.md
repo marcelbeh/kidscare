@@ -1,9 +1,8 @@
-# FEVERLY: Understated Dark Premium
+# LEMA – Fieber im Blick
 
-- Reworked the shared app styling around navy `#111827`, card `#202B40`, warm white `#F5F3F0`, coral `#FF817D`, violet `#8B80D9`, and blue `#6498D5`.
-- Added a family dashboard overview with child profiles and quick links to measurement, medication, and PDF report views. Health details continue to come from each child's existing records.
+- Reworked the shared styling around midnight navy, dark blue-violet cards, warm white, coral, and fox orange.
+- The dashboard is limited to family context, active timers, and the two measurement and medication shortcuts. Data entry is kept in the corresponding navigation areas.
 - Updated the temperature plot with a filled curve, 12/24 reading filters, labeled measurements, time labels, and colored medication markers.
-- The dashboard now shows each child's active illness, latest temperature, recent medication entries, and remaining timer time, with shortcuts to measurement, medication, symptom, and report views.
 - Illness symptom checklists support custom items and notes. Temperature readings, administrations, symptoms, notes, and illness episodes have scoped edit and confirmed soft-delete actions; reports include illness symptoms and notes.
 - Kept existing Supabase queries, authentication, RLS, and schema untouched.
 
@@ -15,10 +14,10 @@ The deployed schema already contains symptom and care-note tables, scoped family
 
 The TypeScript project check (`tsc -b`) passes locally. Local Vitest and Vite execution are blocked by macOS rejecting the installed native Rollup binary because its code-signing Team ID does not match the process. GitHub Actions runs tests and the production build before deploying Pages.
 
-## Logo
+## Markenauftritt
 
-- Replaced the previous icon with a scalable SVG based on the provided FEVERLY reference: rounded navy-to-blue gradient, coral heart outline, and a dynamic ECG line. No thermometer or wordmark appears in the app icon.
-- Reused the SVG for the browser favicon, iOS home screen icon, and maskable PWA manifest icon. Updated browser and PWA chrome to the app's navy background.
+- Das LEMA-Design nutzt Midnight Navy, dunkle Blau-Violett-Flächen, Korallrot und Fuchsorange.
+- Ein skalierbares Fuchspaar-Icon dient als App-Logo, Favicon und PWA-Icon; Emma und Leni erhalten passende Fuchs-Avatare. Browser- und Statusleisten verwenden denselben Midnight-Navy-Ton.
 
 ## Dashboard medication timers
 
