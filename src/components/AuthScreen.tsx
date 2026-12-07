@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
-import { ArrowRight, HeartPulse, ShieldCheck } from "lucide-react";
+import { ArrowRight, ShieldCheck } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import BrandMark from "./BrandMark";
 
 export default function AuthScreen() {
   const [email, setEmail] = useState("");
@@ -30,8 +31,8 @@ export default function AuthScreen() {
   return (
     <main className="auth-shell">
       <div className="auth-brand">
-        <span className="brand-mark"><HeartPulse size={20} /></span>
-        <span>FEVERLY</span>
+        <BrandMark />
+        <span className="brand-copy"><strong>LEMA</strong><small>Fieber im Blick</small></span>
       </div>
       <section className="auth-card">
         <div className="auth-icon"><ShieldCheck size={22} /></div>
