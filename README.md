@@ -44,3 +44,5 @@ npm run build
 - `package-lock.json` is committed and CI installs with `npm ci`; the workflow no longer edits dependencies or pushes commits.
 - Local checks on the ChatGPT macOS Node runtime: TypeScript passes. Vitest, Vite dev startup, and production build are blocked before application code loads because macOS rejects Rollup's downloaded native addon under this Node runtime's code-signing policy. The Ubuntu GitHub Actions run is the cross-check for these commands.
 - IndexedDB content is not encrypted at rest. Full cross-account cache lifecycle, membership-revocation handling, and conflict resolution UX remain on the release roadmap.
+
+<!-- Schreibtest von Claude Code am 2026-12-10, kann gelöscht werden -->
